@@ -14,5 +14,6 @@
 window.INVENT_CONFIG = {
   supabaseUrl: "https://tjkxfhyctpbjqdsnqhxy.supabase.co",
   supabaseAnonKey: "sb_publishable_DxCgX0pAgjKv-0-DxjEeEA_1Q71jkt1",
-  privacyUrl: ""          // optional: link to your privacy policy page, shown at sign-up
+  privacyUrl: "",         // optional: link to your privacy policy page, shown at sign-up
+  aiAssistant: true       // real AI assistant (needs the "assistant" Edge Function + ANTHROPIC_API_KEY secret)
 };

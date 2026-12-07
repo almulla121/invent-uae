@@ -490,6 +490,11 @@ html[data-theme="light"] .tabs{background:rgba(255,255,255,.78);}
 
 .patent-expand{max-height:0;overflow:hidden;transition:max-height .45s var(--ease);}
 .patent-card.expanded .patent-expand{max-height:260px;}
+.disc-card.expanded .patent-expand{max-height:2400px;}
+.disc-card svg.arrow,.card a svg.arrow{width:14px;height:14px;}
+.disc-q{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--hairline);background:var(--surface);color:var(--text);font:inherit;font-size:13px;}
+.disc-q:focus{outline:2px solid var(--teal-2);outline-offset:1px;}
+
 .patent-card{cursor:pointer;}
 .patent-card.expanded{border-color:var(--border-strong);}
 .patent-card.expanded .chev{transform:rotate(180deg);}
@@ -552,7 +557,9 @@ body[data-lang="ar"] .hero h1{line-height:1.25;font-weight:700;font-size:clamp(3
 .stage3d .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:opacity .8s var(--ease);}
 .stage3d.ready .fallback{opacity:0;}
 .stage3d .fallback svg{width:70%;height:70%;color:var(--text-faint);}
-.hud{position:absolute;z-index:2;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-faint);pointer-events:none;}
+.hud{position:absolute;z-index:2;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;}
+body[data-lang="ar"] .hud.br{font-family:var(--font-ar);letter-spacing:0;font-size:11px;}
+.hud{color:var(--text-faint);pointer-events:none;}
 .hud.tl{top:16px;inset-inline-start:18px;}.hud.tr{top:16px;inset-inline-end:18px;text-align:end;}
 .hud.bl{bottom:16px;inset-inline-start:18px;}.hud.br{bottom:16px;inset-inline-end:18px;text-align:end;}
 .hud b{color:var(--text-muted);font-weight:500;}
@@ -1351,7 +1358,9 @@ function pushChatMsg(p, role, text){
   chat.log.push({id: uid('msg'), role, text, revealed: role==='user'});
 }
 function scrollChatToBottom(){ const el = document.getElementById('chatLog'); if(el) el.scrollTop = el.scrollHeight + 999; }
+let TW_TOKEN = 0;   // only one typing animation runs at a time, even across re-renders
 function runChatTypewriter(){
+  const token = ++TW_TOKEN;
   const bubble = document.querySelector('.bubble[data-revealed="false"]');
   if(!bubble) return;
   const full = bubble.getAttribute('data-full') || '';
@@ -1360,6 +1369,7 @@ function runChatTypewriter(){
   bubble.textContent = '';
   const chunk = Math.max(1, Math.round(full.length/90));
   (function step(){
+    if(token !== TW_TOKEN || !bubble.isConnected) return;
     i += chunk;
     bubble.textContent = full.slice(0, i);
     scrollChatToBottom();
@@ -1368,12 +1378,15 @@ function runChatTypewriter(){
       bubble.setAttribute('data-revealed','true');
       const proj = currentProject();
       if(proj && proj.chat){ const m = proj.chat.log.find(x=>x.id===mid); if(m) m.revealed = true; }
+      setTimeout(()=>{ if(token === TW_TOKEN) runChatTypewriter(); }, 140);
     }
   })();
 }
 function startChat(p){
   const chat = getChat(p);
-  chat.started = true; chat.finished = false; chat.qIndex = 0; chat.log = [];
+  chat.started = true; chat.finished = false; chat.qIndex = 0; chat.log = []; chat.error = null;
+  chat.mode = aiLive() ? 'live' : 'demo';
+  if(chat.mode === 'live'){ saveDB(); liveTurn(p); return; }
   const greet = LANG==='ar'
     ? `مرحبًا! فهمت فكرتك: "${p.title}". دعني أطرح عليك بضعة أسئلة سريعة لأفهم التفاصيل بدقة قبل التحليل.`
     : `Hi! I understand your idea: "${p.title}". Let me ask a few quick questions before the analysis.`;
@@ -1382,9 +1395,72 @@ function startChat(p){
   saveDB(); render();
 }
 function restartChat(p){ p.chat = {started:false, finished:false, typing:false, qIndex:0, log:[]}; saveDB(); render(); }
+
+/* ---------- Live AI (Claude via the Supabase Edge Function "assistant") ---------- */
+const AI_MAX_Q = 4;
+function aiAvailable(){ return isCloudUser() && CFG.aiAssistant === true; }
+function aiLive(){ return aiAvailable() && !!(DB.settings && DB.settings.externalConsent); }
+function aiErrorText(code){
+  const m = {
+    rate_limited: L('You have reached today\'s limit for the assistant. Try again tomorrow.','وصلت إلى الحد اليومي لاستخدام المساعد. حاول مجدداً غداً.'),
+    busy: L('The assistant is very busy right now. Please try again in a few minutes.','المساعد مشغول جداً الآن. حاول مجدداً بعد دقائق.'),
+    not_configured: L('The AI assistant is not switched on yet.','لم يتم تفعيل المساعد الذكي بعد.'),
+    unauthorized: L('Your session expired. Please sign in again.','انتهت جلستك. يرجى تسجيل الدخول مجدداً.')
+  };
+  return m[code] || L('Could not reach the assistant. Check your connection and try again.','تعذّر الوصول إلى المساعد. تحقق من الاتصال وحاول مجدداً.');
+}
+async function callAssistant(p){
+  const log = getChat(p).log.map(m => ({role:m.role, text:m.text}));
+  const project = {title:p.title, problem:p.problem, goal:p.goal, user:p.user, budget:p.budget, constraints:p.constraints};
+  const {data, error} = await CLOUD.client.functions.invoke('assistant', {body:{project, log, lang:LANG}});
+  if(error){
+    let code = 'ai_unavailable';
+    try{ const j = await error.context.json(); if(j && j.error) code = j.error; }catch(e){}
+    throw new Error(code);
+  }
+  if(!data || (data.done !== true && typeof data.reply !== 'string')) throw new Error('ai_unavailable');
+  return data;
+}
+async function liveTurn(p){
+  const chat = getChat(p);
+  if(chat.typing) return;
+  chat.typing = true; chat.error = null; render();
+  try{
+    const d = await callAssistant(p);
+    chat.typing = false;
+    if(d.done && d.analysis) applyLiveAnalysis(p, d);
+    else pushChatMsg(p, 'ai', d.reply);
+  }catch(e){
+    chat.typing = false; chat.error = e.message || 'ai_unavailable';
+  }
+  p.updatedAt = Date.now(); saveDB(); render();
+}
+function applyLiveAnalysis(p, d){
+  const a = d.analysis, chat = getChat(p), wasStage = computeStage(p);
+  const bullets = (title, arr) => title + '\n' + arr.map(x => '• ' + x).join('\n');
+  if(d.reply) pushChatMsg(p, 'ai', d.reply);
+  if(a.summary) pushChatMsg(p, 'ai', a.summary);
+  pushChatMsg(p, 'ai', bullets(L('Suggested requirements:','المتطلبات المقترحة:'), a.requirements));
+  pushChatMsg(p, 'ai', bullets(L('Alternatives worth exploring:','بدائل تستحق الاستكشاف:'), a.alternatives));
+  pushChatMsg(p, 'ai', bullets(L('Risks to watch:','مخاطر يجب الانتباه لها:'), a.risks));
+  pushChatMsg(p, 'ai', bullets(L('Your next steps:','خطواتك التالية:'), a.next_steps));
+  p.clarifying = chat.log.filter(m => m.role === 'ai' && /[?؟]\s*$/.test(m.text)).map(m => m.text).slice(0, 6);
+  p.requirements = a.requirements; p.alternatives = a.alternatives;
+  p.risks = a.risks; p.nextSteps = a.next_steps; p.aiSummary = a.summary || '';
+  p.aiRan = true; p.aiSource = 'live';
+  chat.finished = true;
+  addPassportEntry(p, 'AI Assistant analysis (Claude)', 'تحليل المساعد الذكي (Claude)',
+    a.requirements.length + ' requirements suggested by AI', 'اقترح الذكاء الاصطناعي ' + a.requirements.length + ' متطلبات');
+  setTimeout(()=>{ if(computeStage(p) !== wasStage) celebrateCenter(); }, 400);
+}
 function sendChatAnswer(p, text){
   const chat = getChat(p);
   if(!text || !text.trim()) return;
+  if(chat.mode === 'live'){
+    if(chat.typing) return;
+    pushChatMsg(p, 'user', text.trim().slice(0, 1000));
+    saveDB(); liveTurn(p); return;
+  }
   pushChatMsg(p, 'user', text.trim());
   const qs = CLARIFY_QUESTIONS();
   chat.qIndex++;
@@ -1681,7 +1757,7 @@ function viewLanding(){
           </div>
           <div class="trust">
             <span>${icon('languages')}${L('Arabic & English','عربي وإنجليزي')}</span>
-            <span>${icon('lock')}${L('Data stays in your browser','بياناتك تبقى في متصفحك')}</span>
+            <span>${icon('lock')}${CLOUD.configured ? L('Private account — only you see your work','حساب خاص — عملك لا يراه غيرك') : L('Data stays in your browser','بياناتك تبقى في متصفحك')}</span>
             <span>${icon('info')}${L('Demo data clearly labelled','البيانات التجريبية موسومة بوضوح')}</span>
           </div>
         </div>
@@ -2012,31 +2088,52 @@ function viewProject(id, tab){
 function tabAssistant(p){
   const chat = getChat(p);
   const editOpen = EDIT_IDEA_OPEN;
-  const chatPane = !chat.started ? `
+  const live = chat.started ? chat.mode === 'live' : aiLive();
+  const answered = chat.log.filter(m => m.role === 'user').length;
+  const needConsent = !chat.started && aiAvailable() && !aiLive();
+  const chatPane = needConsent ? `
     <div class="card chat-start-card">
-      <div class="logo" style="width:52px;height:52px;border-radius:14px;">${icon('bot')}</div><span class="eyebrow">${L('AI Assistant · demo','المساعد الذكي · تجريبي')}</span>
+      <div class="logo" style="width:52px;height:52px;border-radius:14px;">${icon('bot')}</div><span class="eyebrow">${L('AI Assistant · powered by Claude','المساعد الذكي · مدعوم بـ Claude')}</span>
+      <h3 style="font-size:19px;font-weight:650;">${L('Before we start','قبل أن نبدأ')}</h3>
+      <div style="font-size:13px;color:var(--text-muted);max-width:420px;text-align:start;line-height:1.8;">
+        ${esc(L('To give you real suggestions, the assistant sends your idea and your answers to Anthropic’s Claude AI. Your name and email are not sent.','لتقديم اقتراحات حقيقية، يرسل المساعد فكرتك وإجاباتك إلى الذكاء الاصطناعي Claude من Anthropic. لا يتم إرسال اسمك أو بريدك الإلكتروني.'))}<br>
+        ${esc(L('Please don’t type personal information (phone, address, school) in the chat. AI can make mistakes — check important points with a teacher or mentor.','يرجى عدم كتابة معلومات شخصية (هاتف، عنوان، مدرسة) في المحادثة. قد يخطئ الذكاء الاصطناعي — راجع النقاط المهمة مع معلم أو مرشد.'))}
+      </div>
+      <div class="row" style="justify-content:center;">
+        <button class="btn btn-primary" data-action="aiConsentStart" data-id="${p.id}">${icon('check')}${L('I agree — start','أوافق — ابدأ')}</button>
+        <button class="btn btn-ghost" data-action="startChat" data-id="${p.id}">${L('Use demo instead','استخدم النسخة التجريبية')}</button>
+      </div>
+    </div>` : !chat.started ? `
+    <div class="card chat-start-card">
+      <div class="logo" style="width:52px;height:52px;border-radius:14px;">${icon('bot')}</div><span class="eyebrow">${live ? L('AI Assistant · powered by Claude','المساعد الذكي · مدعوم بـ Claude') : L('AI Assistant · demo','المساعد الذكي · تجريبي')}</span>
       <h3 style="font-size:19px;font-weight:650;">${LANG==='ar'?'دردش مع المساعد الذكي':'Chat with the AI assistant'}</h3>
       <div style="font-size:13px;color:var(--text-muted);max-width:360px;">${LANG==='ar'?'سيطرح عليك المساعد بضعة أسئلة توضيحية سريعة، ثم يحلل فكرتك ويقترح متطلبات وبدائل.':'The assistant will ask a few quick clarifying questions, then analyze your idea and suggest requirements and alternatives.'}</div>
       <button class="btn btn-primary" data-action="startChat" data-id="${p.id}">${icon('spark')}${LANG==='ar'?'ابدأ المحادثة':'Start the conversation'}</button>
     </div>` : `
     <div class="card chat-card">
       <div class="chat-head"><span class="status"></span><b style="font-size:13px;font-weight:600;">${L('Invention Assistant','مساعد الاختراع')}</b>
-        <span class="kbd-note" style="margin-inline-start:auto;">${chat.finished ? L('Analysis complete','اكتمل التحليل') : L(`Question ${Math.min(chat.qIndex+1, CLARIFY_QUESTIONS().length)} of ${CLARIFY_QUESTIONS().length}`, `السؤال ${Math.min(chat.qIndex+1, CLARIFY_QUESTIONS().length)} من ${CLARIFY_QUESTIONS().length}`)}</span></div>
+        <span class="badge ${live?'info':'demo'}" style="margin-inline-start:6px;">${live ? 'Claude' : esc(t('common.demo'))}</span>
+        <span class="kbd-note" style="margin-inline-start:auto;">${chat.finished ? L('Analysis complete','اكتمل التحليل') : live ? L(`Question ${Math.min(answered+1, AI_MAX_Q)} of up to ${AI_MAX_Q}`, `السؤال ${Math.min(answered+1, AI_MAX_Q)} من ${AI_MAX_Q} كحد أقصى`) : L(`Question ${Math.min(chat.qIndex+1, CLARIFY_QUESTIONS().length)} of ${CLARIFY_QUESTIONS().length}`, `السؤال ${Math.min(chat.qIndex+1, CLARIFY_QUESTIONS().length)} من ${CLARIFY_QUESTIONS().length}`)}</span></div>
       <div class="chat-log" id="chatLog" aria-live="polite">
         ${chat.log.map(m => `<div class="chat-msg ${m.role}">
           <div class="chat-avatar">${icon(m.role==='ai'?'bot':'user')}</div>
           <div class="bubble" data-msg-id="${m.id}" data-revealed="${m.revealed?'true':'false'}" data-full="${esc(m.text)}">${m.revealed?esc(m.text):''}</div>
         </div>`).join('')}
         ${chat.typing ? `<div class="chat-msg ai"><div class="chat-avatar">${icon('bot')}</div><div class="thinking-bubble"><span></span><span></span><span></span></div></div>` : ''}
+        ${chat.error && !chat.typing ? `<div class="chat-msg ai"><div class="chat-avatar">${icon('warn')}</div><div class="bubble" style="border-color:rgba(217,154,27,.35);">${esc(aiErrorText(chat.error))}
+          ${['rate_limited','not_configured'].includes(chat.error) ? '' : `<div style="margin-top:8px;"><button class="btn btn-outline btn-sm" data-action="chatRetry" data-id="${p.id}">${L('Try again','حاول مجدداً')}</button></div>`}</div></div>` : ''}
       </div>
       ${!chat.finished ? `<form class="chat-input-row" data-action="chatSend" data-id="${p.id}">
-          <input type="text" id="chatInput" autocomplete="off" aria-label="${L('Your answer','إجابتك')}" ${chat.typing?'disabled':''} placeholder="${esc(LANG==='ar'?'اكتب ردك هنا…':'Type your answer…')}">
+          <input type="text" id="chatInput" maxlength="1000" autocomplete="off" aria-label="${L('Your answer','إجابتك')}" ${chat.typing?'disabled':''} placeholder="${esc(LANG==='ar'?'اكتب ردك هنا…':'Type your answer…')}">
           <button class="btn btn-primary" style="width:40px;padding:0;" type="submit" aria-label="${L('Send','إرسال')}" ${chat.typing?'disabled':''}>${icon('send')}</button>
         </form>` : `<div class="chat-input-row" style="justify-content:center;">
           <button class="btn btn-ghost btn-sm" data-action="restartChat" data-id="${p.id}">${icon('spark')}${LANG==='ar'?'إعادة المحادثة':'Restart conversation'}</button>
         </div>`}
     </div>`;
-  return `${disclaimerBanner('global')}
+  const banner = live
+    ? `<div class="banner warn" style="margin-bottom:16px" role="note">${icon('info')}<div><strong>${L('AI suggestions','اقتراحات الذكاء الاصطناعي')}.</strong> ${esc(L('Generated by Claude. They can be wrong — check important points with a teacher or mentor, and never share personal information in the chat.','يولّدها Claude وقد تكون خاطئة — راجع النقاط المهمة مع معلم أو مرشد، ولا تشارك معلومات شخصية في المحادثة.'))}</div></div>`
+    : disclaimerBanner('global');
+  return `${banner}
   <div class="bento" style="align-items:start;">
     <div class="c-7">
       ${chatPane}
@@ -2060,6 +2157,7 @@ function tabAssistant(p){
     </div>
     <div class="c-5">
       ${!p.aiRan ? `<div class="card empty">${icon('spark')}<div>${esc(t('assistant.empty'))}</div></div>` : `
+      ${p.aiSummary ? `<div class="card" style="margin-bottom:14px;"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><b style="font-weight:600">${L('Refined idea','الفكرة بعد التحسين')}</b><span class="badge ${p.aiSource==='live'?'info':'demo'}">${p.aiSource==='live'?'Claude':esc(t('common.demo'))}</span></div><div style="font-size:13px;line-height:1.8;color:var(--text-muted)">${esc(p.aiSummary)}</div></div>` : ''}
       <div class="card" style="margin-bottom:14px;"><div style="font-weight:600;margin-bottom:8px">${esc(t('assistant.clarify'))}</div>
         <ul style="margin:0;padding-inline-start:18px;font-size:13px;line-height:1.9;color:var(--text-muted)">
           ${p.clarifying.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>
@@ -2068,14 +2166,18 @@ function tabAssistant(p){
           ${p.requirements.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>
       <div class="card"><div style="font-weight:600;margin-bottom:8px">${esc(t('assistant.alternatives'))}</div>
         <ul style="margin:0;padding-inline-start:18px;font-size:13px;line-height:1.9;color:var(--text-muted)">
-          ${p.alternatives.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`}
+          ${p.alternatives.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>
+      ${(p.risks||[]).length ? `<div class="card" style="margin-top:14px;"><div style="font-weight:600;margin-bottom:8px">${L('Risks to watch','مخاطر يجب الانتباه لها')}</div>
+        <ul style="margin:0;padding-inline-start:18px;font-size:13px;line-height:1.9;color:var(--text-muted)">${p.risks.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
+      ${(p.nextSteps||[]).length ? `<div class="card" style="margin-top:14px;"><div style="font-weight:600;margin-bottom:8px">${L('Next steps','الخطوات التالية')}</div>
+        <ol style="margin:0;padding-inline-start:18px;font-size:13px;line-height:1.9;">${p.nextSteps.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></div>` : ''}`}
     </div>
   </div>`;
 }
 let EDIT_IDEA_OPEN = false;
 
 /* ---- Tab: Patent Scanner ---- */
-function tabPatent(p){
+function tabPatentDemo(p){
   const results = p.patentResults || [];
   return `${disclaimerBanner('patent')}
   <div class="card" style="margin-bottom:16px;">
@@ -2107,6 +2209,291 @@ function tabPatent(p){
       </div>
     </div>`).join('')}</div>` : `<div class="card empty">${icon('search')}<div>${esc(t('patent.empty'))}</div></div>`}
   `;
+}
+
+
+/* =====================================================================
+   INVENT UAE Discovery Engine — client (calls the "discovery" Edge Function)
+   Live mode: signed-in users with the cloud backend. Guests keep the labelled demo scanner.
+   ===================================================================== */
+let DISC_STATUS = null, DISC_STATUS_LOADING = false;
+const DISC_TYPE_LABEL = {
+  patent_granted: ['Granted patent','براءة ممنوحة'], patent_application: ['Patent application','طلب براءة'],
+  utility_model: ['Utility model','نموذج منفعة'], patent_other: ['Patent document','وثيقة براءة'],
+  research_paper: ['Research paper','ورقة بحثية'], university_project: ['University / academic','جامعي / أكاديمي'],
+  commercial_product: ['Product (inferred)','منتج (استنتاج)'], web_page: ['Web page','صفحة ويب']
+};
+const DISC_DIMS = [['purpose','Purpose','الغرض'],['functionality','Functionality','الوظيفة'],['mechanism','Technical mechanism','الآلية التقنية'],
+  ['components','Components','المكوّنات'],['design','Engineering design','التصميم الهندسي'],['application','Intended application','مجال الاستخدام'],['claims','Patent claims','عناصر الحماية']];
+const DISC_MODES = [
+  {k:'quick', en:'Quick Scan', ar:'فحص سريع', dEn:'Research papers, patents and the web — fast overview.', dAr:'أوراق بحثية وبراءات والويب — نظرة سريعة.'},
+  {k:'uae', en:'UAE Deep Scan', ar:'فحص عميق للإمارات', dEn:'UAE universities, official sites and news across all seven emirates, plus UAE-affiliated research.', dAr:'جامعات الإمارات والمواقع الرسمية والأخبار في الإمارات السبع، والأبحاث المرتبطة بالإمارات.'},
+  {k:'global', en:'Global Deep Scan', ar:'فحص عالمي عميق', dEn:'More queries across all sources, patent classifications and EP patent claims.', dAr:'استعلامات أكثر عبر كل المصادر، مع التصنيفات وعناصر حماية البراءات الأوروبية.'}
+];
+function currentRouteProject(){ const parts = (location.hash||'').replace(/^#\//,'').split('/'); return parts[0]==='project' ? getProject(parts[1]) : null; }
+function discState(p){
+  if(!p.discovery) p.discovery = {mode:'quick', step:'idle', plan:null, run:null, compare:null, error:null, filter:'all', share:'summary'};
+  return p.discovery;
+}
+function discErrorText(code){
+  const m = {
+    rate_limited: L('You have used today\'s search allowance. Try again tomorrow.','استهلكت حد البحث لليوم. حاول مجدداً غداً.'),
+    busy: L('The search service is busy right now. Please try again in a few minutes.','خدمة البحث مشغولة الآن. حاول بعد دقائق.'),
+    no_queries: L('Add at least one search query.','أضف استعلام بحث واحداً على الأقل.'),
+    not_configured: L('The Discovery Engine is not set up on the server yet.','لم يتم إعداد محرك الاكتشاف على الخادم بعد.'),
+    unauthorized: L('Your session expired. Please sign in again.','انتهت جلستك. يرجى تسجيل الدخول مجدداً.')
+  };
+  return m[code] || L('Could not reach the Discovery Engine. Check your connection and try again.','تعذّر الوصول إلى محرك الاكتشاف. تحقق من الاتصال وحاول مجدداً.');
+}
+async function discCall(body){
+  const {data, error} = await CLOUD.client.functions.invoke('discovery', {body:{...body, lang:LANG}});
+  if(error){
+    let code = 'unavailable';
+    try{ const j = await error.context.json(); if(j && j.error) code = j.error; }catch(e){}
+    throw new Error(code);
+  }
+  return data;
+}
+async function discLoadStatus(){
+  if(DISC_STATUS || DISC_STATUS_LOADING || !isCloudUser()) return;
+  DISC_STATUS_LOADING = true;
+  try{ DISC_STATUS = await discCall({action:'status'}); }catch(e){ DISC_STATUS = {error:e.message}; }
+  DISC_STATUS_LOADING = false;
+  if(location.hash.includes('/patent')) render();
+}
+async function discPlan(p){
+  const d = discState(p);
+  d.step = 'planning'; d.error = null; render();
+  try{
+    const out = await discCall({action:'plan', project:{title:p.title, problem:p.problem, goal:p.goal, user:p.user, constraints:p.constraints}});
+    d.plan = out.plan; d.planNote = out.note || null; d.step = 'review';
+  }catch(e){ d.error = e.message; d.step = d.plan ? 'review' : 'idle'; }
+  p.updatedAt = Date.now(); saveDB(); render();
+}
+async function discRun(p){
+  const d = discState(p);
+  if(!d.plan) return;
+  d.step = 'searching'; d.error = null; d.compare = null; render();
+  try{
+    const run = await discCall({action:'search', mode:d.mode, plan:d.plan});
+    d.run = {...run, at:Date.now()};
+    addPassportEntry(p, `Discovery scan (${d.mode}) — ${run.results.length} results`, `فحص الاكتشاف (${d.mode}) — ${run.results.length} نتيجة`,
+      run.coverage.filter(c=>c.status==='ok'||c.status==='limited').map(c=>c.provider).join(', '), run.coverage.filter(c=>c.status==='ok'||c.status==='limited').map(c=>c.provider).join('، '));
+    if(run.results.length){ d.step = 'comparing'; saveDB(); render(); await discCompare(p); return; }
+    d.step = 'done';
+  }catch(e){ d.error = e.message; d.step = 'review'; }
+  p.updatedAt = Date.now(); saveDB(); render();
+}
+async function discCompare(p){
+  const d = discState(p);
+  const top = d.run.results.slice(0, ({quick:10, uae:14, global:18})[d.run.mode] || 10);
+  const profile = {summary:d.plan.summary, purpose:d.plan.purpose, functionality:d.plan.functionality, components:d.plan.components, keywords:d.plan.keywords,
+    description: d.share === 'full' ? `${p.title}\n${p.problem}\n${p.goal||''}` : undefined};
+  try{
+    const out = await discCall({action:'compare', mode:d.run.mode, share:d.share, profile, candidates:top});
+    const byId = {}; (out.results||[]).forEach(r => { byId[r.id] = r; });
+    d.compare = {byId, improvements:out.improvements||[], method:out.method, note:out.note||null};
+  }catch(e){ d.compare = {byId:{}, improvements:[], method:'none', note:discErrorText(e.message)}; }
+  d.step = 'done'; p.updatedAt = Date.now(); saveDB(); render();
+}
+
+function discStatusChips(){
+  if(!DISC_STATUS) return `<span class="kbd-note">${DISC_STATUS_LOADING ? L('Checking integrations…','جارٍ فحص التكاملات…') : ''}</span>`;
+  if(DISC_STATUS.error) return `<span class="badge demo">${esc(discErrorText(DISC_STATUS.error))}</span>`;
+  return DISC_STATUS.providers.map(pv => `<span class="badge ${pv.configured ? (pv.limited ? 'demo' : 'ok') : ''}" title="${esc(pv.needs)}">${icon(pv.configured ? 'check' : 'x')}${esc(pv.label)}${pv.limited ? ' · ' + L('limited','محدود') : ''}${pv.configured ? '' : ' · ' + L('not configured','غير مُعد')}</span>`).join('');
+}
+
+function tabPatent(p){
+  if(!isCloudUser()) return `<div class="banner warn" style="margin-bottom:16px;">${icon('info')}<div><strong>${L('Demo mode','وضع تجريبي')}.</strong> ${esc(L('Sign in to use the live INVENT UAE Discovery Engine with real sources. The results below are simulated.','سجّل الدخول لاستخدام محرك اكتشاف إنفنت الإمارات الحقيقي بمصادر حقيقية. النتائج أدناه محاكاة.'))}</div></div>` + tabPatentDemo(p);
+  discLoadStatus();
+  const d = discState(p);
+  const busy = ['planning','searching','comparing'].includes(d.step);
+  const head = `<div class="card" style="margin-bottom:16px;">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div style="min-width:0;flex:1;">
+        <div class="row" style="gap:8px;"><span class="badge info dot">LIVE</span><span class="eyebrow">INVENT UAE Discovery Engine</span></div>
+        <h2 style="font-size:20px;font-weight:650;margin:10px 0 6px;">${L('Find what already exists','اكتشف ما هو موجود بالفعل')}</h2>
+        <p class="muted" style="font-size:13px;max-width:640px;line-height:1.7;">${esc(L('Searches real patents, research, UAE university projects and the web for inventions similar to yours. Every result links to its original source.','يبحث في براءات وأبحاث ومشاريع جامعات الإمارات والويب عن اختراعات مشابهة لاختراعك. كل نتيجة مرتبطة بمصدرها الأصلي.'))}</p>
+      </div>
+      ${d.plan && !busy ? `<button class="btn btn-ghost btn-sm" data-action="discReset" data-id="${p.id}">${L('Start over','ابدأ من جديد')}</button>` : ''}
+    </div>
+    <div class="row" style="gap:6px;margin-top:14px;">${discStatusChips()}</div>
+  </div>`;
+  const err = d.error ? `<div class="banner warn" style="margin-bottom:16px;" role="alert">${icon('warn')}<div>${esc(discErrorText(d.error))}</div></div>` : '';
+  let body = '';
+  if(d.step === 'idle' || (d.step === 'planning' && !d.plan)) body = discStepPrepare(p, d);
+  else if(d.step === 'review' || d.step === 'planning') body = discStepReview(p, d);
+  if(d.step === 'searching' || d.step === 'comparing') body = discProgress(d);
+  if(d.step === 'done' && d.run) body = discResults(p, d);
+  return head + err + body;
+}
+
+function discStepPrepare(p, d){
+  const consent = !!(DB.settings && DB.settings.externalConsent);
+  return `<div class="card">
+    <div class="eyebrow">01 · ${L('Prepare a private search','جهّز بحثاً خاصاً')}</div>
+    <h3 style="font-size:16px;font-weight:600;margin:10px 0 8px;">${L('Analyse my idea and write search queries','حلّل فكرتي واكتب استعلامات البحث')}</h3>
+    <ul style="margin:0 0 14px;padding-inline-start:18px;font-size:13px;line-height:1.9;color:var(--text-muted);">
+      <li>${esc(L('Your description is analysed by Claude to extract purpose, components and technologies.','يحلّل Claude وصفك لاستخراج الغرض والمكوّنات والتقنيات.'))}</li>
+      <li>${esc(L('Only short, generic queries are sent to search engines — never your full description. Specific details are kept out and listed for you.','تُرسل استعلامات قصيرة وعامة فقط إلى محركات البحث — وليس وصفك الكامل. تُستبعد التفاصيل الدقيقة ونعرضها لك.'))}</li>
+      <li>${esc(L('You review and edit every query before anything is searched.','تراجع كل استعلام وتعدّله قبل أي بحث.'))}</li>
+    </ul>
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:10px;margin:0 0 16px;font-size:12.5px;">
+      <div class="checkbox ${consent?'checked':''}" role="checkbox" tabindex="0" aria-checked="${consent}" aria-labelledby="discConsentLbl" data-action="discConsent" style="flex-shrink:0;cursor:pointer;">${consent?icon('check'):''}</div>
+      <span id="discConsentLbl">${esc(L('I agree that my idea description is sent to Anthropic\u2019s Claude to prepare the search. My name and email are not sent.','أوافق على إرسال وصف فكرتي إلى Claude من Anthropic لتجهيز البحث. لا يُرسل اسمي أو بريدي.'))}</span>
+    </div>
+    <button class="btn btn-primary" data-action="discPlan" data-id="${p.id}" ${consent && d.step!=='planning' ? '' : 'disabled'}>${d.step==='planning' ? `<span class="spin" style="width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block"></span>${L('Analysing…','جارٍ التحليل…')}` : icon('spark') + L('Analyse idea','حلّل الفكرة')}</button>
+  </div>`;
+}
+
+function discQueryRows(d, lang){
+  const list = (lang === 'en' ? d.plan.queries_en : d.plan.queries_ar) || [];
+  return list.map((q, i) => `<div class="row" style="flex-wrap:nowrap;gap:6px;margin-bottom:6px;">
+      <input type="text" class="disc-q" data-lang="${lang}" data-i="${i}" value="${esc(q)}" maxlength="120" dir="${lang==='ar'?'rtl':'ltr'}" aria-label="${L('Search query','استعلام بحث')} ${i+1}">
+      <button class="iconbtn" data-action="discRemoveQuery" data-lang="${lang}" data-i="${i}" aria-label="${L('Remove query','حذف الاستعلام')}">${icon('x')}</button></div>`).join('') +
+    (list.length < (lang==='en'?5:3) ? `<button class="btn btn-ghost btn-sm" data-action="discAddQuery" data-lang="${lang}">${icon('plus')}${L('Add query','أضف استعلاماً')}</button>` : '');
+}
+
+function discStepReview(p, d){
+  const pl = d.plan;
+  const list = (arr) => arr && arr.length ? `<ul style="margin:6px 0 0;padding-inline-start:18px;font-size:12.5px;line-height:1.8;color:var(--text-muted);">${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="kbd-note">—</div>`;
+  const units = DISC_STATUS && DISC_STATUS.budgets ? DISC_STATUS.budgets : null;
+  return `<div class="bento">
+    <section class="card c-7">
+      <div class="eyebrow">02 · ${L('Review what will be searched','راجع ما سيتم البحث عنه')}</div>
+      ${pl.source === 'keyword' ? `<div class="banner warn" style="margin:12px 0;">${icon('info')}<div>${esc(L('AI analysis is not available, so queries were built from your keywords. Please refine them.','التحليل الذكي غير متاح، لذا بُنيت الاستعلامات من كلماتك. يرجى تحسينها.'))}</div></div>` : ''}
+      <div style="margin:14px 0 6px;font-weight:600;font-size:13px;">${L('English queries','استعلامات إنجليزية')}</div>${discQueryRows(d,'en')}
+      <div style="margin:14px 0 6px;font-weight:600;font-size:13px;">${L('Arabic queries','استعلامات عربية')}</div>${discQueryRows(d,'ar')}
+      ${(pl.classifications||[]).length ? `<div style="margin:14px 0 6px;font-weight:600;font-size:13px;">${L('Patent classifications','تصنيفات البراءات')} <span class="badge demo">${L('AI-suggested, unverified','اقتراح ذكي غير موثق')}</span></div>
+        <div class="row" style="gap:6px;">${pl.classifications.map(c=>`<span class="badge" title="${esc(c.label)}">${esc(c.code)} · ${esc(c.label)}</span>`).join('')}</div>` : ''}
+      ${(pl.excluded_details||[]).length ? `<div class="banner" style="margin-top:14px;background:var(--accent-soft);border:1px solid var(--accent-line);">${icon('lock')}<div><strong>${L('Kept private — not sent to search engines','بقي خاصاً — لم يُرسل لمحركات البحث')}:</strong> ${pl.excluded_details.map(esc).join(' · ')}</div></div>` : ''}
+    </section>
+    <section class="card c-5">
+      <div class="card-title" style="margin-bottom:10px;">${icon('cpu')}${L('How we understood your idea','كيف فهمنا فكرتك')}</div>
+      <div style="font-size:13px;line-height:1.7;">${esc(pl.summary)}</div>
+      ${pl.purpose ? `<div class="kbd-note" style="margin-top:10px;"><b>${L('Purpose','الغرض')}:</b> ${esc(pl.purpose)}</div>` : ''}
+      <div style="margin-top:10px;font-size:12.5px;font-weight:600;">${L('Functions','الوظائف')}</div>${list(pl.functionality)}
+      <div style="margin-top:10px;font-size:12.5px;font-weight:600;">${L('Components','المكوّنات')}</div>${list(pl.components)}
+      <div style="margin-top:10px;font-size:12.5px;font-weight:600;">${L('Principles & technologies','المبادئ والتقنيات')}</div>${list([...(pl.principles||[]), ...(pl.technologies||[])])}
+    </section>
+    <section class="card c-12">
+      <div class="eyebrow" style="margin-bottom:12px;">03 · ${L('Choose a scan','اختر نوع الفحص')}</div>
+      <div class="grid grid-3" role="radiogroup" aria-label="${L('Scan mode','نوع الفحص')}">
+        ${DISC_MODES.map(m => `<div class="card ${d.mode===m.k?'glow':''} hoverable" style="cursor:pointer;${d.mode===m.k?'box-shadow:inset 0 0 0 1.5px var(--teal-2);':''}" role="radio" tabindex="0" aria-checked="${d.mode===m.k}" data-action="discMode" data-mode="${m.k}">
+          <div class="row" style="justify-content:space-between;"><b style="font-weight:600;">${esc(L(m.en,m.ar))}</b>${units ? `<span class="badge">${units[m.k].units} ${L('units','وحدات')}</span>` : ''}</div>
+          <div class="kbd-note" style="margin-top:6px;">${esc(L(m.dEn,m.dAr))}</div></div>`).join('')}
+      </div>
+      <div style="margin-top:16px;font-size:12.5px;font-weight:600;">${L('Comparison detail','مستوى المقارنة')}</div>
+      <div class="row" style="gap:16px;margin-top:6px;font-size:12.5px;">
+        <label class="row" style="gap:6px;cursor:pointer;margin:0;"><input type="radio" name="discShare" data-action="discShare" value="summary" ${d.share!=='full'?'checked':''} style="accent-color:var(--teal);">${L('Use the generic summary (recommended)','استخدم الملخص العام (موصى به)')}</label>
+        <label class="row" style="gap:6px;cursor:pointer;margin:0;"><input type="radio" name="discShare" data-action="discShare" value="full" ${d.share==='full'?'checked':''} style="accent-color:var(--teal);">${L('Use my full description for a more precise comparison (sent to Claude only)','استخدم وصفي الكامل لمقارنة أدق (يُرسل إلى Claude فقط)')}</label>
+      </div>
+      <div class="row" style="margin-top:18px;"><button class="btn btn-primary btn-lg" data-action="discRun" data-id="${p.id}">${icon('search')}${L('Run','ابدأ')} ${esc(L(DISC_MODES.find(m=>m.k===d.mode).en, DISC_MODES.find(m=>m.k===d.mode).ar))}</button>
+        <span class="kbd-note">${esc(L('Only the queries above and the one-line summary are sent to search providers.','تُرسل الاستعلامات أعلاه والملخص المختصر فقط إلى مزودي البحث.'))}</span></div>
+    </section>
+  </div>`;
+}
+
+function discProgress(d){
+  const names = DISC_STATUS && DISC_STATUS.providers ? DISC_STATUS.providers.filter(x=>x.configured && !['ai_analysis','embeddings'].includes(x.id)).map(x=>x.label) : ['OpenAlex'];
+  return `<div class="card" style="text-align:center;padding:40px 24px;" role="status" aria-live="polite">
+    <div class="ai-think" style="box-shadow:none;border:0;background:none;margin:0 auto;"><div class="ring"></div>
+      <div class="msg">${d.step==='comparing' ? L('Comparing the closest results with your idea…','مقارنة أقرب النتائج بفكرتك…') : L('Searching sources in parallel…','البحث في المصادر بالتوازي…')}</div></div>
+    ${d.step==='searching' ? `<div class="row" style="justify-content:center;gap:6px;margin-top:6px;">${names.map(n=>`<span class="badge">${esc(n)}</span>`).join('')}</div>
+    <div class="kbd-note" style="margin-top:12px;">${L('Deep scans can take up to a minute.','قد يستغرق الفحص العميق حتى دقيقة.')}</div>` : ''}
+  </div>`;
+}
+
+const DISC_STATUS_BADGE = {ok:['ok','OK','يعمل'], limited:['demo','Limited','محدود'], no_results:['','No matches','لا نتائج'], error:['demo','Error','خطأ'],
+  timeout:['demo','Timed out','انتهت المهلة'], unconfigured:['','Not configured','غير مُعد'], skipped:['','Not in this mode','غير مستخدم في هذا الوضع']};
+
+function discResults(p, d){
+  const run = d.run, cmp = d.compare || {byId:{}, improvements:[]};
+  const isPatent = (t) => t.startsWith('patent') || t === 'utility_model';
+  const filt = {all:()=>true, uae:(r)=>r.uae, patents:(r)=>isPatent(r.type), research:(r)=>['research_paper','university_project'].includes(r.type), web:(r)=>['commercial_product','web_page'].includes(r.type)};
+  let list = run.results.filter(filt[d.filter] || filt.all);
+  const score = (r) => cmp.byId[r.id] ? cmp.byId[r.id].overall : -1;
+  if(Object.keys(cmp.byId).length) list = [...list].sort((a,b) => score(b) - score(a));
+  const n = (f) => run.results.filter(f).length;
+  const okSources = run.coverage.filter(c => c.status==='ok' || c.status==='limited' || c.status==='no_results').length;
+  const stat = (v, lEn, lAr) => `<div class="card stat-card c-3" style="min-height:96px;"><div class="l">${esc(L(lEn,lAr))}</div><div class="v">${v}</div></div>`;
+  const filters = [['all','All','الكل',run.results.length],['uae','UAE-linked','مرتبط بالإمارات',n(filt.uae)],['patents','Patents','براءات',n(filt.patents)],['research','Research & theses','أبحاث وأطروحات',n(filt.research)],['web','Products & web','منتجات وويب',n(filt.web)]];
+  return `
+  <div class="banner warn" style="margin-bottom:16px;" role="note">${icon('info')}<div><strong>${L('How to read this','كيف تقرأ النتائج')}.</strong> ${esc(L('Similarity scores describe technical overlap with what each source says. They are not the chance of getting a patent. Finding nothing here does not mean your idea is unique — only that nothing matched in the sources searched.','درجات التشابه تصف التداخل التقني مع ما يذكره كل مصدر، وليست احتمال الحصول على براءة. عدم العثور على نتائج لا يعني أن فكرتك فريدة — بل أنه لم يُعثر على تطابق في المصادر التي بُحث فيها.'))}</div></div>
+  <div class="bento" style="margin-bottom:14px;">
+    ${stat(run.results.length,'Results found','نتائج')}${stat(run.counts.uae||0,'UAE-linked','مرتبطة بالإمارات')}
+    ${stat(n(filt.patents),'Patent documents','وثائق براءات')}${stat(`${okSources}/${run.coverage.length}`,'Sources answered','مصادر أجابت')}
+  </div>
+  <div class="bento">
+    <section class="c-8" style="min-width:0;">
+      <div class="row" style="gap:6px;margin-bottom:12px;">${filters.map(f=>`<span class="chip ${d.filter===f[0]?'active':''}" role="button" tabindex="0" data-action="discFilter" data-filter="${f[0]}">${esc(L(f[1],f[2]))} <span class="num" style="opacity:.7">${f[3]}</span></span>`).join('')}</div>
+      ${cmp.note ? `<div class="banner warn" style="margin-bottom:12px;">${icon('info')}<div>${esc(cmp.note)}</div></div>` : ''}
+      ${list.length ? list.map(r => discCard(r, cmp.byId[r.id])).join('') :
+        `<div class="card empty">${icon('search')}<div>${esc(L('No matching results were found within the searched sources for this filter.','لم يُعثر على نتائج مطابقة ضمن المصادر التي بُحث فيها لهذا الفلتر.'))}</div><div class="kbd-note">${esc(L('This does not prove the idea is new. Try the manual sources on the right.','هذا لا يثبت أن الفكرة جديدة. جرّب المصادر اليدوية على الجانب.'))}</div></div>`}
+    </section>
+    <aside class="c-4" style="min-width:0;display:flex;flex-direction:column;gap:14px;">
+      ${cmp.improvements && cmp.improvements.length ? `<div class="card"><div class="card-title" style="margin-bottom:8px;">${icon('spark')}${L('Improvement opportunities','فرص للتطوير')}</div>
+        <span class="badge" style="margin-bottom:8px;">${L('AI interpretation','تفسير ذكي')}</span>
+        <ul style="margin:6px 0 0;padding-inline-start:18px;font-size:12.5px;line-height:1.8;">${cmp.improvements.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      <div class="card"><div class="card-title" style="margin-bottom:10px;">${icon('layers')}${L('Search coverage','تغطية البحث')}</div>
+        ${run.coverage.map(c => { const b = DISC_STATUS_BADGE[c.status] || ['', c.status, c.status]; return `<div style="padding:8px 0;border-top:1px solid var(--hairline);">
+          <div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px;"><span style="font-size:12.5px;font-weight:550;min-width:0;">${esc(c.label)}</span><span class="badge ${b[0]}">${esc(L(b[1],b[2]))}${c.results?` · ${c.results}`:''}</span></div>
+          ${c.note ? `<div class="kbd-note" style="margin-top:3px;">${esc(c.note)}</div>` : ''}</div>`; }).join('')}
+        <div class="kbd-note" style="margin-top:8px;">${run.semantic ? L('Semantic (vector) similarity: on','التشابه الدلالي (المتجهي): مفعّل') : L('Semantic (vector) similarity: off — keyword and AI ranking only','التشابه الدلالي (المتجهي): غير مفعّل — ترتيب بالكلمات والذكاء الاصطناعي فقط')}</div>
+      </div>
+      <div class="card"><div class="card-title" style="margin-bottom:8px;">${icon('search')}${L('Search these manually','ابحث فيها يدوياً')}</div>
+        <div class="kbd-note" style="margin-bottom:8px;">${esc(L('These sources have no authorised public API, so they were not searched automatically.','لا تملك هذه المصادر واجهة برمجية عامة مصرّح بها، لذا لم يُبحث فيها تلقائياً.'))}</div>
+        ${(run.manual||[]).map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px 0;border-top:1px solid var(--hairline);">
+          <div class="row" style="justify-content:space-between;flex-wrap:nowrap;"><span style="font-size:12.5px;font-weight:550;">${esc(m.name)}</span><span style="width:14px;height:14px;display:inline-flex;flex-shrink:0;opacity:.6">${icon('arrow')}</span></div>
+          <div class="kbd-note">${esc(m.why)}</div></a>`).join('')}
+        ${run.sentQueries && run.sentQueries.en && run.sentQueries.en[0] ? `<div class="kbd-note" style="margin-top:8px;">${L('Suggested query','استعلام مقترح')}: <span class="mono">${esc(run.sentQueries.en[0])}</span></div>` : ''}
+      </div>
+      <div class="kbd-note">${L('Scanned','تم الفحص')}: ${new Date(run.at).toLocaleString(LANG==='ar'?'ar-AE':'en-GB',{dateStyle:'medium',timeStyle:'short'})} · ${esc(L((DISC_MODES.find(m=>m.k===run.mode)||DISC_MODES[0]).en,(DISC_MODES.find(m=>m.k===run.mode)||DISC_MODES[0]).ar))}</div>
+      <button class="btn btn-outline" data-action="discBackToReview" data-id="${p.id}">${icon('search')}${L('Edit queries and scan again','عدّل الاستعلامات وأعد الفحص')}</button>
+    </aside>
+  </div>`;
+}
+
+function discCard(r, c){
+  const t = DISC_TYPE_LABEL[r.type] || DISC_TYPE_LABEL.web_page;
+  const safeUrl = /^https?:\/\//i.test(r.url) ? r.url : '';
+  const idTxt = r.identifiers && (r.identifiers.patentNumber || (r.identifiers.doi ? 'DOI ' + String(r.identifiers.doi).replace(/^https?:\/\/doi\.org\//,'') : ''));
+  const date = r.published ? esc(String(r.published).slice(0, 10)) : '';
+  return `<article class="card patent-card disc-card" style="margin-bottom:12px;" data-action="togglePatentCard">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap;gap:12px;">
+      <div style="min-width:0;flex:1;">
+        <div class="row" style="gap:6px;">
+          <span class="badge ${r.type.startsWith('patent')||r.type==='utility_model'?'info':''}">${esc(L(t[0],t[1]))}</span>
+          ${r.uae ? `<span class="badge ok" title="${esc(r.uaeReason||'')}">🇦🇪 ${L('UAE','الإمارات')}</span>` : ''}
+          ${r.familyMembers && r.familyMembers.length ? `<span class="badge" title="${esc(r.familyMembers.join(', '))}">+${r.familyMembers.length} ${L('in family','في العائلة')}</span>` : ''}
+        </div>
+        <h3 style="font-size:14.5px;font-weight:600;margin:8px 0 4px;line-height:1.45;" dir="auto">${esc(r.title)}</h3>
+        <div class="kbd-note">${esc(r.sourceName)}${date ? ' · ' + date : ''}${idTxt ? ' · <span class="mono">' + esc(idTxt) + '</span>' : ''}</div>
+      </div>
+      ${c ? `<div style="text-align:center;flex-shrink:0;">${renderProgressRing(c.overall, 52, 4, c.overall + '%')}<div class="kbd-note" style="font-size:10.5px;margin-top:2px;">${c.method==='keyword'?L('keyword overlap','تطابق الكلمات'):L('similarity','التشابه')}</div></div>` : ''}
+    </div>
+    ${c && c.similarities && c.similarities.length ? `<div style="font-size:12.5px;margin-top:10px;"><b>${L('Similar','متشابه')}:</b> ${esc(c.similarities[0])}</div>` : ''}
+    <div class="row" style="justify-content:space-between;margin-top:10px;">
+      ${safeUrl ? `<a class="btn btn-outline btn-sm" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" data-stop="1">${L('Open source','افتح المصدر')}${icon('arrow','arrow')}</a>` : '<span></span>'}
+      <span class="iconbtn btn-sm" style="width:26px;height:26px;" aria-hidden="true">${icon('chevron')}</span>
+    </div>
+    <div class="patent-expand">
+      <div class="patent-expand-inner">
+      <div class="hr" style="margin:12px 0;"></div>
+      ${c && c.method === 'ai' ? `<div style="font-size:12px;font-weight:600;margin-bottom:6px;">${L('Similarity breakdown','تفصيل التشابه')}</div>
+        ${DISC_DIMS.map(([k,en,ar]) => c.dims[k] == null ? '' : `<div class="row" style="flex-wrap:nowrap;gap:8px;margin-bottom:5px;font-size:11.5px;"><span style="width:130px;flex-shrink:0;color:var(--text-muted)">${esc(L(en,ar))}</span><div class="progress" style="flex:1;"><div style="width:${c.dims[k]}%"></div></div><span class="num" style="width:32px;text-align:end;">${c.dims[k]}</span></div>`).join('')}
+        ${(c.differences||[]).length ? `<div style="font-size:12.5px;margin-top:10px;"><b>${L('Different','مختلف')}:</b> ${c.differences.map(esc).join(' · ')}</div>` : ''}
+        ${(c.similarities||[]).length > 1 ? `<div style="font-size:12.5px;margin-top:6px;"><b>${L('Also similar','متشابه أيضاً')}:</b> ${c.similarities.slice(1).map(esc).join(' · ')}</div>` : ''}
+        <div class="kbd-note" style="margin-top:6px;">${L('Similarities and differences are AI interpretation.','أوجه التشابه والاختلاف تفسير من الذكاء الاصطناعي.')}</div>
+        ${(c.evidence||[]).length ? `<div style="margin-top:10px;">${c.evidence.map(e=>`<blockquote style="margin:6px 0;padding:8px 12px;border-inline-start:2px solid var(--teal-2);background:var(--surface-2);border-radius:6px;font-size:12.5px;" dir="auto">“${esc(e.quote)}”<div class="kbd-note" style="margin-top:4px;">${icon('check')} ${L('Verified quote from the source','اقتباس موثق من المصدر')}</div></blockquote>`).join('')}</div>` : ''}` : ''}
+      ${r.snippet ? `<div style="font-size:12px;font-weight:600;margin:10px 0 4px;">${L('Source excerpt','مقتطف من المصدر')}</div><div style="font-size:12.5px;line-height:1.7;color:var(--text-muted);" dir="auto">${esc(r.snippet)}</div>` : ''}
+      ${r.claims ? `<div style="font-size:12px;font-weight:600;margin:10px 0 4px;">${L('Claims (excerpt)','عناصر الحماية (مقتطف)')}</div><div style="font-size:12px;line-height:1.7;color:var(--text-muted);" dir="auto">${esc(r.claims)}</div>` : ''}
+      ${r.institutions && r.institutions.length ? `<div class="kbd-note" style="margin-top:8px;">${L('Institutions','المؤسسات')}: ${r.institutions.map(esc).join(', ')}</div>` : ''}
+      ${r.applicants && r.applicants.length ? `<div class="kbd-note" style="margin-top:4px;">${L('Applicants','مقدمو الطلب')}: ${r.applicants.map(esc).join(', ')}</div>` : ''}
+      <div class="kbd-note" style="margin-top:6px;">${L('Found by','عُثر عليه عبر')}: ${esc(r.provider)}${r.type==='commercial_product'||r.type==='university_project'||r.type==='web_page' ? ' · ' + L('type inferred from the website address','النوع مستنتج من عنوان الموقع') : ''}${r.type.startsWith('patent') ? ' · ' + L('status from publication kind code, not legal status','الحالة من رمز نوع النشر وليست الوضع القانوني') : ''}</div>
+      </div>
+    </div>
+  </article>`;
 }
 
 /* ---- Tab: Prototype Designer ---- */
@@ -2435,7 +2822,7 @@ function viewSettings(){
       <div class="row" style="justify-content:space-between;align-items:flex-start;">
         <div style="max-width:320px;">
           <div style="font-size:13px;font-weight:600;">${esc(t('settings.externalConsent'))}</div>
-          <div class="kbd-note">${esc(t('settings.externalConsentNote'))}</div>
+          <div class="kbd-note">${esc(aiAvailable() ? L('When on, the AI assistant sends your idea and chat answers to Anthropic’s Claude to generate suggestions. Your name and email are never sent. Turn off to use the demo assistant.','عند التفعيل، يرسل المساعد الذكي فكرتك وإجاباتك إلى Claude من Anthropic لتوليد الاقتراحات. لا يُرسل اسمك أو بريدك أبداً. أوقفه لاستخدام المساعد التجريبي.') : t('settings.externalConsentNote'))}</div>
         </div>
         <div class="checkbox ${DB.settings.externalConsent?'checked':''}" data-action="toggleConsent">${DB.settings.externalConsent?icon('check'):''}</div>
       </div>
@@ -3178,6 +3565,8 @@ document.addEventListener('click', (e) => {
     /* Chat assistant */
     case 'startChat': if(proj){ startChat(proj); } break;
     case 'restartChat': if(proj){ restartChat(proj); } break;
+    case 'aiConsentStart': if(proj){ DB.settings.externalConsent = true; saveDB(); startChat(proj); } break;
+    case 'chatRetry': if(proj){ liveTurn(proj); } break;
     case 'toggleEditIdea': EDIT_IDEA_OPEN = !EDIT_IDEA_OPEN; render(); break;
 
     /* Onboarding tour */
@@ -3196,7 +3585,17 @@ document.addEventListener('click', (e) => {
     case 'clearProjectFilter': PROJECT_FILTER = null; render(); break;
 
     /* Patent card expand */
-    case 'togglePatentCard': el.classList.toggle('expanded'); break;
+    case 'togglePatentCard': if(e.target.closest('a')) break; el.classList.toggle('expanded'); break;
+    case 'discConsent': DB.settings.externalConsent = !DB.settings.externalConsent; saveDB(); render(); break;
+    case 'discPlan': if(proj && DB.settings.externalConsent) discPlan(proj); break;
+    case 'discRun': if(proj) discRun(proj); break;
+    case 'discReset': if(proj){ proj.discovery = null; saveDB(); render(); } break;
+    case 'discBackToReview': if(proj){ discState(proj).step = 'review'; saveDB(); render(); } break;
+    case 'discMode': { const pr = currentRouteProject(); if(pr){ discState(pr).mode = el.getAttribute('data-mode'); saveDB(); render(); } break; }
+    case 'discShare': { const pr = currentRouteProject(); if(pr){ discState(pr).share = el.value === 'full' ? 'full' : 'summary'; saveDB(); } break; }
+    case 'discFilter': { const pr = currentRouteProject(); if(pr){ discState(pr).filter = el.getAttribute('data-filter'); saveDB(); render(); } break; }
+    case 'discAddQuery': { const pr = currentRouteProject(); if(pr && pr.discovery && pr.discovery.plan){ const k = el.getAttribute('data-lang')==='ar'?'queries_ar':'queries_en'; (pr.discovery.plan[k] = pr.discovery.plan[k]||[]).push(''); saveDB(); render(); } break; }
+    case 'discRemoveQuery': { const pr = currentRouteProject(); if(pr && pr.discovery && pr.discovery.plan){ const k = el.getAttribute('data-lang')==='ar'?'queries_ar':'queries_en'; pr.discovery.plan[k].splice(+el.getAttribute('data-i'),1); saveDB(); render(); } break; }
   }
 });
 
@@ -3281,6 +3680,13 @@ document.addEventListener('keydown', (e) => {
     if(e.key === 'ArrowDown'){ e.preventDefault(); PALETTE_SEL = clamp(PALETTE_SEL+1,0,all.length-1); renderPalette(); }
     else if(e.key === 'ArrowUp'){ e.preventDefault(); PALETTE_SEL = clamp(PALETTE_SEL-1,0,all.length-1); renderPalette(); }
     else if(e.key === 'Enter'){ e.preventDefault(); const it = all[PALETTE_SEL]; if(it){ closePalette(); go(it.route); render(); } }
+  }
+});
+document.addEventListener('input', (e) => {
+  if(e.target.classList && e.target.classList.contains('disc-q')){
+    const pr = currentRouteProject(); if(!pr || !pr.discovery || !pr.discovery.plan) return;
+    const k = e.target.getAttribute('data-lang')==='ar'?'queries_ar':'queries_en';
+    pr.discovery.plan[k][+e.target.getAttribute('data-i')] = e.target.value.slice(0,120); saveDB();
   }
 });
 document.addEventListener('input', (e) => {
