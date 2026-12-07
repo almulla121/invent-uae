@@ -2496,6 +2496,71 @@ function discCard(r, c){
   </article>`;
 }
 
+
+/* ---- AI concept drawing (calls the "designer" Edge Function; scene is validated and drawn locally) ---- */
+let AI_DRAW_BUSY = null;
+const SCENE_COLORS = {gray:['#D3D1C7','#5F5E5A'], dark:['#444441','#2C2C2A'], blue:['#B5D4F4','#185FA5'], teal:['#9FE1CB','#0F6E56'],
+  green:['#C0DD97','#3B6D11'], amber:['#FAC775','#854F0B'], coral:['#F5C4B3','#993C1D'], purple:['#CECBF6','#534AB7'],
+  red:['#F7C1C1','#A32D2D'], sky:['#E6F1FB','#85B7EB'], white:['#FFFFFF','#888780']};
+function aiSceneSVG(sc){
+  const n = (v) => { const x = Number(v); return Number.isFinite(x) ? Math.max(0, Math.min(300, x)) : 0; };
+  const col = (c) => SCENE_COLORS[c] || SCENE_COLORS.gray;
+  const shapes = (sc.shapes||[]).slice(0,60).map(s => {
+    const [f, st] = col(s.color); const fill = s.filled === false ? 'none' : f;
+    if(s.kind==='rect') return `<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}" rx="${Math.min(40,n(s.rx))}" fill="${fill}" stroke="${st}" stroke-width="1.2"/>`;
+    if(s.kind==='circle') return `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="${Math.min(150,n(s.r))}" fill="${fill}" stroke="${st}" stroke-width="1.2"/>`;
+    if(s.kind==='ellipse') return `<ellipse cx="${n(s.x)}" cy="${n(s.y)}" rx="${Math.min(150,n(s.rx))}" ry="${Math.min(150,n(s.ry))}" fill="${fill}" stroke="${st}" stroke-width="1.2"/>`;
+    if(s.kind==='line') return `<line x1="${n(s.x)}" y1="${n(s.y)}" x2="${n(s.x2)}" y2="${n(s.y2)}" stroke="${st}" stroke-width="3" stroke-linecap="round"/>`;
+    if(s.kind==='polygon' && Array.isArray(s.points)) return `<polygon points="${s.points.slice(0,12).map(p=>n(p[0])+','+n(p[1])).join(' ')}" fill="${fill}" stroke="${st}" stroke-width="1.2" stroke-linejoin="round"/>`;
+    return '';
+  }).join('');
+  const labels = (sc.labels||[]).slice(0,10).map(l => ({text:String(l.text||'').slice(0,40), x:n(l.x), y:n(l.y)})).filter(l=>l.text).sort((a,b)=>a.y-b.y);
+  const gap = labels.length > 1 ? Math.min(40, 270 / (labels.length - 1)) : 0;
+  const start = labels.length > 1 ? Math.max(20, Math.min(labels[0].y, 290 - gap*(labels.length-1))) : (labels[0] ? labels[0].y : 0);
+  const rtl = LANG === 'ar';
+  const lab = labels.map((l,i) => { const ly = start + i*gap; return `<line x1="${l.x}" y1="${l.y}" x2="322" y2="${ly}" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 3"/><circle cx="${l.x}" cy="${l.y}" r="2.5" fill="#2C2C2A"/><text x="${rtl?505:330}" y="${ly}" text-anchor="${rtl?'end':'start'}" dominant-baseline="central" font-size="13" fill="#2C2C2A" font-family="inherit">${esc(l.text)}</text>`; }).join('');
+  return `<svg viewBox="0 0 520 310" width="100%" role="img" aria-label="${esc(sc.title||'')}" style="display:block;max-height:420px;"><g transform="translate(5,5)">${shapes}${lab}</g></svg>`;
+}
+function aiDrawErr(code){
+  return ({ not_configured: L('AI drawing is not switched on yet — it needs the Anthropic key on the server.','الرسم بالذكاء الاصطناعي غير مفعّل بعد — يحتاج مفتاح Anthropic على الخادم.'),
+    rate_limited: L('You have used today\'s drawings. Try again tomorrow.','استهلكت رسومات اليوم. حاول مجدداً غداً.'),
+    busy: L('The AI is busy right now. Please try again in a few minutes.','الذكاء الاصطناعي مشغول الآن. حاول بعد دقائق.'),
+    unauthorized: L('Your session expired. Please sign in again.','انتهت جلستك. يرجى تسجيل الدخول مجدداً.') })[code]
+    || L('Could not create the drawing. Please try again.','تعذّر إنشاء الرسم. حاول مجدداً.');
+}
+async function aiDraw(p){
+  if(AI_DRAW_BUSY) return;
+  AI_DRAW_BUSY = p.id; p.aiDrawingError = null; render();
+  try{
+    const {data, error} = await CLOUD.client.functions.invoke('designer', {body:{lang:LANG, project:{title:p.title, problem:p.problem, goal:p.goal, blocks:p.blocks||[]}}});
+    if(error){ let code='ai_unavailable'; try{ const j = await error.context.json(); if(j && j.error) code = j.error; }catch(e){} throw new Error(code); }
+    if(!data || !data.scene) throw new Error('ai_unavailable');
+    p.aiDrawing = {scene:data.scene, at:Date.now()};
+    addPassportEntry(p, 'AI concept drawing created', 'تم إنشاء رسم تصوري بالذكاء الاصطناعي', p.title, p.title);
+  }catch(e){ p.aiDrawingError = e.message || 'ai_unavailable'; }
+  AI_DRAW_BUSY = null; p.updatedAt = Date.now(); saveDB(); render();
+}
+function aiDrawCard(p){
+  const d = p.aiDrawing, busy = AI_DRAW_BUSY === p.id, consent = !!(DB.settings && DB.settings.externalConsent);
+  let body;
+  if(!isCloudUser()) body = `<div class="empty">${icon('spark')}<div>${esc(L('Sign in to let AI draw a concept picture of your invention.','سجّل الدخول ليرسم الذكاء الاصطناعي صورة تصورية لاختراعك.'))}</div></div>`;
+  else if(busy) body = `<div class="ai-think" style="box-shadow:none;border:0;background:none;margin:24px auto;" role="status"><div class="ring"></div><div class="msg">${L('Drawing your invention…','جارٍ رسم اختراعك…')}</div></div>`;
+  else if(d) body = `<div style="background:#F7F6F2;border-radius:12px;padding:12px;">${aiSceneSVG(d.scene)}</div>
+      ${d.scene.caption ? `<div style="font-size:13px;line-height:1.7;margin-top:10px;" dir="auto">${esc(d.scene.caption)}</div>` : ''}`;
+  else body = `<div class="empty">${icon('spark')}<div>${esc(L('Let AI draw a labelled concept picture of your invention from its description and functional blocks.','دع الذكاء الاصطناعي يرسم صورة تصورية لاختراعك مع أسماء الأجزاء، من وصفه وكتله الوظيفية.'))}</div></div>`;
+  const needConsent = isCloudUser() && !consent;
+  return `<div class="card" style="margin-bottom:16px;">
+    <div class="card-head">
+      <div class="card-title">${icon('spark')}${L('AI concept drawing','رسم تصوري بالذكاء الاصطناعي')}${d && !busy ? `<span class="badge info">${L('AI','ذكاء اصطناعي')}</span>` : ''}</div>
+      ${isCloudUser() && !busy ? `<button class="btn ${d?'btn-ghost':'btn-primary'} btn-sm" data-action="aiDraw" data-id="${p.id}">${icon('spark')}${d ? L('Redraw','أعد الرسم') : L('Draw with AI','ارسم بالذكاء الاصطناعي')}</button>` : ''}
+    </div>
+    ${p.aiDrawingError ? `<div class="banner warn" style="margin-bottom:12px;" role="alert">${icon('warn')}<div>${esc(aiDrawErr(p.aiDrawingError))}</div></div>` : ''}
+    ${body}
+    ${needConsent ? `<div class="kbd-note" style="margin-top:10px;">${esc(L('Clicking "Draw with AI" sends your idea title, description and blocks to Anthropic’s Claude. Your name and email are not sent.','الضغط على "ارسم بالذكاء الاصطناعي" يرسل عنوان فكرتك ووصفها وكتلها إلى Claude من Anthropic. لا يُرسل اسمك أو بريدك.'))}</div>` : ''}
+    <div class="kbd-note" style="margin-top:8px;">${esc(L('A concept sketch to help explain your idea — not an engineering drawing. Check sizes and parts with your mentor.','رسم تصوري لشرح فكرتك — وليس رسماً هندسياً. راجع المقاسات والأجزاء مع مرشدك.'))}</div>
+  </div>`;
+}
+
 /* ---- Tab: Prototype Designer ---- */
 function blockDiagramSVG(blocks){
   if(!blocks.length) return '';
@@ -2539,6 +2604,7 @@ function tabPrototype(p){
       <button class="btn btn-outline btn-sm" data-action="addBlock" data-id="${p.id}">${icon('plus')}${esc(t('prototype.addBlock'))}</button>
     </div>
   </div>
+  ${aiDrawCard(p)}
   <div class="card" style="margin-bottom:16px;">
     <div class="card-head">
       <div class="card-title">${icon('layers')}${L('System view','عرض النظام')}<span class="badge demo">${esc(t('common.demo'))}</span></div>
@@ -3586,6 +3652,7 @@ document.addEventListener('click', (e) => {
 
     /* Patent card expand */
     case 'togglePatentCard': if(e.target.closest('a')) break; el.classList.toggle('expanded'); break;
+    case 'aiDraw': if(proj && isCloudUser()){ DB.settings.externalConsent = true; aiDraw(proj); } break;
     case 'discConsent': DB.settings.externalConsent = !DB.settings.externalConsent; saveDB(); render(); break;
     case 'discPlan': if(proj && DB.settings.externalConsent) discPlan(proj); break;
     case 'discRun': if(proj) discRun(proj); break;
