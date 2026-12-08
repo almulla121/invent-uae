@@ -12,6 +12,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-arabic@5.1.0/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.1.0/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.1.0/500.css">
+<link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" crossorigin="anonymous">
+<link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" crossorigin="anonymous">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" crossorigin="anonymous">
+<link rel="preload" as="image" href="assets/hero/dune-unlit-2400.webp" imagesrcset="assets/hero/dune-unlit-1280.webp 1280w, assets/hero/dune-unlit-2400.webp 2400w" imagesizes="100vw">
 <script src="config.js"></script>
 <style>
 /* =====================================================================
@@ -618,6 +622,121 @@ body[data-lang="ar"] .section-head h2{line-height:1.3;}
 .cta-band{border-radius:24px;padding:48px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;overflow:hidden;}
 .cta-band h2{font-size:clamp(26px,3vw,38px);font-weight:650;}
 .lfoot{border-top:1px solid var(--hairline);padding:28px 0 40px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-faint);}
+
+
+/* =====================================================================
+   Landing — "Sand → Silicon"
+   Every invention starts as raw material. The hero is a night dune whose
+   wind ripples are circuit traces; the visitor's attention (the pointer,
+   or a slow drift on touch) is the light that reveals them. Gold appears
+   once: the spark at the crest. Hero + final band are always "night".
+   Imagery: assets/hero/* — generated with Higgsfield (GPT Image 2.6): the dune (hero) and the wafer (closing band);
+   the unlit plate derived from the same render so both align pixel-exact.
+   Motion: GSAP 3.12.5 + ScrollTrigger, Lenis 1.1.13 (landing route only).
+   ===================================================================== */
+html.lenis,html.lenis body{height:auto;}
+.lenis.lenis-smooth{scroll-behavior:auto!important;}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain;}
+.lenis.lenis-stopped{overflow:hidden;}
+.night{--text:#EDEEF0;--text-muted:#A2A8B0;--text-faint:#6C727A;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.2);
+  --hairline:rgba(255,255,255,.07);--surface:rgba(255,255,255,.04);--surface-2:rgba(255,255,255,.08);--teal-2:#4CC3B5;
+  --accent-soft:rgba(19,161,147,.16);--btn-primary-bg:#EDEEF0;--btn-primary-fg:#07080A;--highlight:inset 0 1px 0 rgba(255,255,255,.06);
+  background:#07080A;color:var(--text);color-scheme:dark;}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-block:.1em;margin-block:-.1em;}
+.wi{display:inline-block;}
+.lp-wait .lp-reveal{opacity:0;}
+
+/* hero */
+.lp-hero{position:relative;isolation:isolate;overflow:hidden;min-height:calc(100svh - 66px);display:grid;grid-template-rows:1fr auto;}
+.lp-hero-media,.lp-hero-plate{position:absolute;inset:0;}
+.lp-hero-media{z-index:-1;}
+.lp-hero-plate{inset:-3% 0 -10%;}
+.lp-hero-plate img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 38%;display:block;}
+html[dir="rtl"] .lp-hero-plate img{transform:scaleX(-1);}
+.lp-lit{--mx:87%;--my:31%;--r:40vmax;
+  -webkit-mask-image:radial-gradient(circle at var(--mx) var(--my),#000 0,#000 calc(var(--r)*.3),rgba(0,0,0,.14) var(--r),rgba(0,0,0,.14) 100%);
+          mask-image:radial-gradient(circle at var(--mx) var(--my),#000 0,#000 calc(var(--r)*.3),rgba(0,0,0,.14) var(--r),rgba(0,0,0,.14) 100%);}
+.lp-scrim{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(7,8,10,.9) 0%,rgba(7,8,10,.6) 34%,rgba(7,8,10,0) 60%),linear-gradient(0deg,#07080A 0%,rgba(7,8,10,0) 30%);}
+html[dir="rtl"] .lp-scrim{background:linear-gradient(270deg,rgba(7,8,10,.9) 0%,rgba(7,8,10,.6) 34%,rgba(7,8,10,0) 60%),linear-gradient(0deg,#07080A 0%,rgba(7,8,10,0) 30%);}
+.lp-hero-copy{align-self:center;padding-block:64px 48px;}
+.lp-hero-copy > *{max-width:560px;}
+.lp-hero-copy > .lp-h1{max-width:none;}
+.lp-coord{display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-faint);direction:ltr;}
+html[dir="rtl"] .lp-coord{justify-content:flex-end;}
+.lp-coord i{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px 1px rgba(201,162,39,.8);}
+.lp-h1{font-size:clamp(44px,5.6vw,88px);font-weight:600;line-height:.98;letter-spacing:-.047em;margin:24px 0 24px;}
+body[data-lang="ar"] .lp-h1{font-weight:700;line-height:1.24;letter-spacing:0;font-size:clamp(42px,5.6vw,84px);}
+.lp-h1 .soft{color:var(--text-muted);}
+.lp-hero .lead{font-size:clamp(15.5px,1.3vw,18px);line-height:1.7;color:var(--text-muted);max-width:500px;}
+.lp-hero .cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:32px;}
+.lp-hero .trust{display:flex;gap:20px;flex-wrap:wrap;margin-top:28px;font-size:12.5px;color:var(--text-faint);}
+.lp-hero .trust span{display:inline-flex;align-items:center;gap:7px;}
+.lp-hero .trust svg{width:14px;height:14px;color:var(--teal-2);}
+.lp-index{list-style:none;margin:0 auto;padding-block:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--border);}
+.lp-index li{display:flex;gap:12px;align-items:baseline;padding:18px 0 24px;font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted);}
+.lp-index li + li{padding-inline-start:20px;border-inline-start:1px solid var(--hairline);}
+.lp-index b{font-weight:500;color:var(--teal-2);}
+body[data-lang="ar"] .lp-index li{font-family:var(--font-ar);letter-spacing:0;font-size:13.5px;text-transform:none;}
+body[data-lang="ar"] .lp-index b{font-family:var(--font-mono);font-size:11px;}
+
+/* sections */
+.lp-section{padding:clamp(88px,12vw,168px) 0 0;}
+.lp-statement{font-size:clamp(26px,3.5vw,50px);line-height:1.2;font-weight:550;letter-spacing:-.032em;max-width:1040px;margin:22px 0 0;}
+body[data-lang="ar"] .lp-statement{line-height:1.6;letter-spacing:0;font-weight:600;}
+.lp-statement .hl{color:var(--teal-2);}
+.lp-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:40px;align-items:end;margin-bottom:56px;}
+.lp-head h2{font-size:clamp(34px,4.6vw,64px);font-weight:600;line-height:1.02;letter-spacing:-.042em;margin:18px 0 0;}
+body[data-lang="ar"] .lp-head h2{line-height:1.3;letter-spacing:0;font-weight:700;}
+.lp-head p{color:var(--text-muted);font-size:15.5px;line-height:1.7;max-width:440px;}
+.lp-row{position:relative;display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1.2fr);gap:36px;padding:40px 0 44px;}
+.lp-rule{position:absolute;inset-inline:0;top:0;height:1px;background:var(--border-strong);transform-origin:left center;}
+html[dir="rtl"] .lp-rule{transform-origin:right center;}
+.lp-num{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:var(--teal-2);padding-top:10px;}
+html[dir="rtl"] .lp-num{direction:ltr;text-align:right;}
+.lp-row h3{font-size:clamp(28px,2.8vw,40px);font-weight:600;letter-spacing:-.035em;line-height:1.05;}
+body[data-lang="ar"] .lp-row h3{letter-spacing:0;line-height:1.35;}
+.lp-row > div > p{color:var(--text-muted);font-size:15px;line-height:1.7;margin-top:12px;max-width:420px;}
+.lp-tools{list-style:none;margin:0;padding:0;}
+.lp-tools li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--hairline);}
+.lp-tools li:first-child{padding-top:6px;}
+.lp-tools svg{width:18px;height:18px;color:var(--teal-2);margin-top:2px;}
+.lp-tools strong{display:block;font-weight:600;font-size:14.5px;}
+.lp-tools span{display:block;color:var(--text-muted);font-size:13px;line-height:1.55;margin-top:2px;}
+.lp-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;}
+.lp-fact{border-top:1px solid var(--border-strong);padding-top:24px;}
+.lp-fact .k{font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal-2);}
+.lp-fact h3{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:14px 0 8px;}
+.lp-fact p{color:var(--text-muted);font-size:14px;line-height:1.7;}
+.lp-final{position:relative;isolation:isolate;overflow:hidden;border-radius:28px;min-height:clamp(560px,80vh,780px);display:grid;place-items:start center;text-align:center;padding:clamp(56px,7vw,96px) 24px 34%;margin-top:clamp(88px,12vw,168px);}
+/* mirror lives on the <img>; GSAP scales the wrapper, so the two transforms never fight */
+.lp-final-media{position:absolute;inset:0;z-index:-2;overflow:hidden;}
+/* closing plate: the wafer — what the sand became. Not mirrored in RTL (centred composition). */
+.lp-final .lp-final-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:48% 100%;}
+.lp-final::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,8,10,.7) 0%,rgba(7,8,10,.35) 42%,rgba(7,8,10,0) 62%);}
+.lp-final h2{font-size:clamp(36px,5.4vw,76px);font-weight:600;line-height:1;letter-spacing:-.045em;margin:18px auto 16px;max-width:14ch;}
+body[data-lang="ar"] .lp-final h2{line-height:1.3;letter-spacing:0;font-weight:700;max-width:22ch;text-wrap:balance;}
+.lp-final p{color:var(--text-muted);max-width:480px;margin:0 auto;line-height:1.7;}
+.lp-final .row{justify-content:center;margin-top:28px;gap:10px;flex-wrap:wrap;}
+.lp .lfoot{margin-top:56px;}
+@media (max-width:900px){
+  .lp-head{grid-template-columns:1fr;gap:18px;margin-bottom:36px;}
+  .lp-row{grid-template-columns:1fr;gap:16px;padding:32px 0 36px;}
+  .lp-num{padding-top:0;}
+  .lp-facts{grid-template-columns:1fr;gap:28px;}
+}
+@media (max-width:720px){
+  .lp-hero{min-height:calc(100svh - 60px);}
+  .lp-hero-plate img{object-position:86% 30%;}
+  .lp-scrim,html[dir="rtl"] .lp-scrim{background:linear-gradient(0deg,#07080A 0%,rgba(7,8,10,.88) 42%,rgba(7,8,10,.15) 72%,rgba(7,8,10,.35) 100%);}
+  .lp-hero-copy{align-self:end;padding-block:34vh 28px;}
+  .lp-index{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .lp-index li:nth-child(3){padding-inline-start:0;border-inline-start:0;}
+  .lp-index li{padding:14px 0 16px;}
+  .lp-final{border-radius:20px;min-height:640px;padding-bottom:260px;}
+  .lp-final .lp-final-img{object-position:42% 100%;}
+}
+@media (prefers-reduced-motion:reduce){ .lp-lit{-webkit-mask-image:none;mask-image:none;} }
 
 /* Dashboard hero */
 .hello{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,32%);gap:18px;min-height:250px;padding:0;overflow:hidden;}
@@ -1716,84 +1835,104 @@ function stage3D(kind, opts){
 /* =====================================================================
    Landing
    ===================================================================== */
+function splitWords(text, cls){
+  // visible split is decorative (aria-hidden); the unsplit sentence stays in .sr-only for assistive tech
+  const words = String(text).trim().split(/\s+/).map(w => cls ? `<span class="${cls}">${esc(w)}</span>` : `<span class="w"><span class="wi">${esc(w)}</span></span>`).join(' ');
+  return `<span class="sr-only">${esc(text)}</span><span aria-hidden="true">${words}</span>`;
+}
 function viewLanding(){
-  const feats = [
-    {ic:'spark', t:t('assistant.title'), d:t('landing.f1d'), c:'c-5', viz:`<div class="mini-chat"><span></span><span></span><span></span></div>`},
-    {ic:'search', t:t('patent.title'), d:t('landing.f2d'), c:'c-4', viz:`<div class="mini-bars"><div>US·DEMO<i style="--w:82%"></i></div><div>EP·DEMO<i style="--w:61%"></i></div><div>WO·DEMO<i style="--w:38%"></i></div></div>`},
-    {ic:'cpu', t:t('prototype.title'), d:t('prototype.sub'), c:'c-3', viz:`<div class="mini-flow"><b>IN</b><i></i><b>CPU</b><i></i><b>OUT</b></div>`},
-    {ic:'box', t:t('components.title'), d:t('components.sub'), c:'c-3', viz:`<div class="row" style="gap:6px"><span class="badge">ESP32</span><span class="badge">${L('Sensor','حساس')}</span><span class="badge">${L('Pump','مضخة')}</span></div>`},
-    {ic:'dollar', t:t('cost.title'), d:t('cost.sub'), c:'c-3', viz:`<div class="num" style="font-size:28px;font-weight:600;">${fmtAED(1240)}</div>`},
-    {ic:'lab', t:t('labs.title'), d:t('labs.sub'), c:'c-6', viz:`<div class="mini-map">${['AUH','DXB','SHJ','AJM','UAQ','RAK','FUJ'].map((e,i)=>`<span style="--i:${i}"><i></i>${e}</span>`).join('')}</div>`},
-    {ic:'shield', t:t('ip.title'), d:t('ip.sub'), c:'c-4', viz:`<div class="mini-check"><span class="on"></span><span class="on"></span><span></span></div>`},
-    {ic:'passport', t:t('passport.title'), d:t('passport.sub'), c:'c-4', viz:`<div class="mini-tl"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>`},
-    {ic:'dashboard', t:t('dashboard.title'), d:t('dashboard.sub'), c:'c-4', viz:`<div class="row" style="gap:10px;flex-wrap:nowrap">${renderProgressRing(66,40,4,'')}<div><div class="num" style="font-size:20px;font-weight:600">4/6</div><div class="kbd-note">${L('stages','مراحل')}</div></div></div>`},
-    {ic:'route', t:t('roadmap.title'), d:t('roadmap.sub'), c:'c-12', viz:`<div class="mini-road">${[L('Prototype','نموذج'),L('Validate','تحقق'),L('Protect','حماية'),L('Pilot','تجربة'),L('Launch','إطلاق')].map((s,i)=>`<span class="${i<2?'on':''}"><i></i>${s}</span>`).join('')}</div>`}
+  const tool = (ic, title, desc) => `<li>${icon(ic)}<div><strong>${esc(title)}</strong><span>${esc(desc)}</span></div></li>`;
+  const stages = [
+    ['01', L('Describe','صِف'), L('Explain the problem in your own words — Arabic or English. The assistant shapes it into clear requirements.','اشرح المشكلة بكلماتك — بالعربية أو الإنجليزية. يحوّلها المساعد إلى متطلبات واضحة.'),
+      [['spark', t('assistant.title'), t('landing.f1d')]]],
+    ['02', L('Scan','افحص'), L('See what already exists before you build anything. Results are sample data until real sources are connected — and they say so.','اطّلع على ما هو موجود قبل أن تبني. النتائج بيانات تجريبية حتى ربط مصادر حقيقية — وهي موسومة بذلك.'),
+      [['search', t('patent.title'), t('landing.f2d')]]],
+    ['03', L('Build','ابنِ'), L('Design the blocks, pick real parts, cost the first prototype, and find a lab in the Emirates to make it.','صمّم الكتل، اختر القطع، احسب تكلفة النموذج الأول، وابحث عن مختبر في الإمارات لتصنيعه.'),
+      [['cpu', t('prototype.title'), t('prototype.sub')], ['box', t('components.title'), t('components.sub')], ['dollar', t('cost.title'), t('cost.sub')], ['lab', t('labs.title'), t('labs.sub')]]],
+    ['04', L('Protect','احمِ'), L('Prepare IP notes, export an invention dossier, and plan the road from prototype to business.','جهّز ملاحظات الملكية الفكرية، صدّر ملف الاختراع، وخطّط الطريق من النموذج إلى المشروع.'),
+      [['shield', t('ip.title'), t('ip.sub')], ['passport', t('passport.title'), t('passport.sub')], ['route', t('roadmap.title'), t('roadmap.sub')], ['dashboard', t('dashboard.title'), t('dashboard.sub')]]]
   ];
-  const steps = [
-    ['01', L('Describe','صِف'), L('Explain the problem in your own words — Arabic or English.','اشرح المشكلة بكلماتك — بالعربية أو الإنجليزية.')],
-    ['02', L('Scan','افحص'), L('Explore similar prior art (demo data, clearly labelled).','استكشف أعمالاً مشابهة (بيانات تجريبية موسومة بوضوح).')],
-    ['03', L('Build','ابنِ'), L('Design blocks, pick parts, and cost your first prototype.','صمّم الكتل، اختر القطع، واحسب تكلفة نموذجك الأول.')],
-    ['04', L('Protect','احمِ'), L('Prepare IP notes and a roadmap from prototype to business.','جهّز ملاحظات الملكية الفكرية وخارطة طريق من النموذج إلى المشروع.')]
-  ];
-  return `<div class="landing-hero">
+  const wait = PAGE_ENTER && !REDUCED_MOTION ? 'lp-wait' : '';
+  const srcset = n => `assets/hero/dune-${n}-1280.webp 1280w, assets/hero/dune-${n}-2400.webp 2400w`;
+  const statement = L('Every invention starts as something ordinary — a grain of sand, a problem you noticed, a sketch on a napkin. INVENT UAE gives that idea a path from first words to a protected prototype.',
+                      'كل اختراع يبدأ بشيء عادي — حبّة رمل، مشكلة لاحظتها، أو رسمة على ورقة. إنڤنت الإمارات يمنح فكرتك مساراً من أول كلمة حتى نموذج محمي.');
+  return `<div class="landing-hero lp ${wait}" data-lp>
     <div class="flag-strip" aria-hidden="true"><span class="r"></span><span class="g"></span><span class="w"></span><span class="b"></span></div>
     <nav class="lnav" aria-label="${L('Site','الموقع')}">
       <a class="brandmark" href="#/landing" data-action="navlink"><span class="logo">${icon('logo')}</span>${esc(t('brand'))}</a>
-      <div class="links"><a data-action="scrollTo" data-target="features">${L('Features','المزايا')}</a><a data-action="scrollTo" data-target="how">${L('How it works','آلية العمل')}</a><a href="#/features-info" data-action="navlink">${L('Docs','الدليل')}</a></div>
+      <div class="links"><a href="#how" data-action="scrollTo" data-target="how">${L('How it works','آلية العمل')}</a><a href="#honest" data-action="scrollTo" data-target="honest">${L('What’s real','ما الحقيقي')}</a><a href="#/features-info" data-action="navlink">${L('Docs','الدليل')}</a></div>
       ${langSwitch()}
       <button class="iconbtn" data-action="toggleTheme" aria-label="${L('Toggle theme','تبديل المظهر')}">${icon(themeIcon())}</button>
       <a class="btn btn-ghost btn-sm hide-sm" href="#/auth" data-action="navlink">${esc(t('auth.signIn'))}</a>
       <a class="btn btn-primary btn-sm" href="#/auth" data-action="navlink">${L('Get started','ابدأ الآن')}</a>
     </nav>
-    <main class="lwrap ${PAGE_ENTER?'page-enter':''}">
-      <section class="hero">
-        <div>
-          <span class="hero-pill"><span class="tag">MVP</span>${L('UAE Invention Lab · مختبر الاختراع الإماراتي','مختبر الاختراع الإماراتي · UAE Invention Lab')}</span>
-          <h1 class="display">${LANG==='ar' ? `حوّل فكرتك<br><span class="soft">إلى اختراع حقيقي.</span>` : `Turn your idea<br><span class="soft">into a real invention.</span>`}</h1>
-          <p class="lead">${esc(t('landing.h2'))}</p>
-          <div class="cta-row">
-            <a class="btn btn-primary btn-lg" href="#/auth" data-action="navlink">${esc(t('landing.cta'))}${icon('arrow','arrow')}</a>
-            <a class="btn btn-outline btn-lg" data-action="scrollTo" data-target="how">${esc(t('landing.ctaSecondary'))}</a>
-          </div>
-          <div class="trust">
-            <span>${icon('languages')}${L('Arabic & English','عربي وإنجليزي')}</span>
-            <span>${icon('lock')}${CLOUD.configured ? L('Private account — only you see your work','حساب خاص — عملك لا يراه غيرك') : L('Data stays in your browser','بياناتك تبقى في متصفحك')}</span>
-            <span>${icon('info')}${L('Demo data clearly labelled','البيانات التجريبية موسومة بوضوح')}</span>
-          </div>
+
+    <section class="lp-hero night" data-hero aria-labelledby="lp-h1">
+      <div class="lp-hero-media" aria-hidden="true"><div class="lp-hero-plate">
+        <img class="lp-unlit" src="assets/hero/dune-unlit-2400.webp" srcset="${srcset('unlit')}" sizes="100vw" alt="" width="2400" height="1357" fetchpriority="high" decoding="async">
+        <img class="lp-lit" src="assets/hero/dune-lit-2400.webp" srcset="${srcset('lit')}" sizes="100vw" alt="" width="2400" height="1357" decoding="async">
+      </div><div class="lp-scrim"></div></div>
+      <div class="lwrap lp-hero-copy">
+        <p class="lp-coord lp-reveal"><i></i>UAE · 24.45°N 54.37°E · INVENT·CORE</p>
+        <h1 class="lp-h1" id="lp-h1">${LANG==='ar'
+          ? `<span class="sr-only">حوّل فكرتك إلى اختراع حقيقي.</span><span aria-hidden="true"><span class="w"><span class="wi">حوّل</span></span> <span class="w"><span class="wi">فكرتك</span></span><br><span class="soft"><span class="w"><span class="wi">إلى</span></span> <span class="w"><span class="wi">اختراع</span></span> <span class="w"><span class="wi">حقيقي.</span></span></span></span>`
+          : `<span class="sr-only">Turn your idea into a real invention.</span><span aria-hidden="true"><span class="w"><span class="wi">Turn</span></span> <span class="w"><span class="wi">your</span></span> <span class="w"><span class="wi">idea</span></span><br><span class="soft"><span class="w"><span class="wi">into</span></span> <span class="w"><span class="wi">a</span></span> <span class="w"><span class="wi">real</span></span> <span class="w"><span class="wi">invention.</span></span></span></span>`}</h1>
+        <p class="lead lp-reveal">${esc(t('landing.h2'))}</p>
+        <div class="cta-row lp-reveal">
+          <a class="btn btn-primary btn-lg" href="#/auth" data-action="navlink">${esc(t('landing.cta'))}${icon('arrow','arrow')}</a>
+          <a class="btn btn-outline btn-lg" href="#how" data-action="scrollTo" data-target="how">${esc(t('landing.ctaSecondary'))}</a>
         </div>
-        ${stage3D('core')}
+        <div class="trust lp-reveal">
+          <span>${icon('languages')}${L('Arabic & English','عربي وإنجليزي')}</span>
+          <span>${icon('lock')}${CLOUD.configured ? L('Private account','حساب خاص') : L('Data stays in your browser','بياناتك تبقى في متصفحك')}</span>
+          <span>${icon('info')}${L('Demo data clearly labelled','البيانات التجريبية موسومة بوضوح')}</span>
+        </div>
+      </div>
+      <ol class="lwrap lp-index lp-reveal" aria-label="${L('The four stages','المراحل الأربع')}">
+        ${stages.map(st=>`<li><b>${st[0]}</b>${esc(st[1])}</li>`).join('')}
+      </ol>
+    </section>
+
+    <main class="lwrap">
+      <section class="lp-section" aria-label="${L('Why','لماذا')}">
+        <span class="eyebrow">${L('From sand to silicon','من الرمل إلى السيليكون')}</span>
+        <p class="lp-statement" data-scrub-words>${splitWords(statement, 'sw')}</p>
       </section>
 
-      <section class="section" id="features">
-        <div class="section-head">
-          <span class="eyebrow">${L('Platform · 10 tools','المنصة · ١٠ أدوات')}</span>
-          <h2>${L('One workspace, from problem to protection.','مساحة واحدة، من المشكلة إلى الحماية.')}</h2>
+      <section class="lp-section" id="how" aria-labelledby="how-h">
+        <div class="lp-head">
+          <div><span class="eyebrow">${L('How it works · 10 tools','آلية العمل · ١٠ أدوات')}</span>
+          <h2 id="how-h" data-split>${splitWords(L('Four stages. One clear path.','أربع مراحل. مسار واحد واضح.'))}</h2></div>
           <p>${esc(t('landing.sub'))}</p>
         </div>
-        <div class="bento stagger">
-          ${feats.map((f,i)=>`<article class="card spot feat ${f.c}">
-            <span class="n">${String(i+1).padStart(2,'0')}</span>
-            <div class="ic">${icon(f.ic)}</div>
-            ${f.viz?`<div class="viz">${f.viz}</div>`:''}
-            <h3>${esc(f.t)}</h3><p>${esc(f.d)}</p>
+        <div class="lp-rows">
+          ${stages.map(st=>`<article class="lp-row"><span class="lp-rule" aria-hidden="true"></span>
+            <div class="lp-num">${st[0]} / 04</div>
+            <div><h3>${esc(st[1])}</h3><p>${esc(st[2])}</p></div>
+            <ul class="lp-tools">${st[3].map(x=>tool(...x)).join('')}</ul>
           </article>`).join('')}
         </div>
       </section>
 
-      <section class="section" id="how">
-        <div class="section-head">
-          <span class="eyebrow">${L('Workflow','آلية العمل')}</span>
-          <h2>${L('Four steps. One clear path.','أربع خطوات. مسار واحد واضح.')}</h2>
+      <section class="lp-section" id="honest" aria-labelledby="honest-h">
+        <div class="lp-head">
+          <div><span class="eyebrow">${L('What’s real, what’s demo','ما الحقيقي وما التجريبي')}</span>
+          <h2 id="honest-h" data-split>${splitWords(L('Built to be honest with young inventors.','مصمَّم ليكون صادقاً مع المخترعين الشباب.'))}</h2></div>
         </div>
-        <div class="steps">${steps.map(s=>`<div class="step"><div class="k">${s[0]}</div><h4>${esc(s[1])}</h4><p>${esc(s[2])}</p></div>`).join('')}</div>
+        <div class="lp-facts">
+          <div class="lp-fact"><span class="k">AR · EN</span><h3>${L('Both languages, fully','اللغتان بالكامل')}</h3><p>${L('Every screen works in Arabic and English, right-to-left included. Switch at any time.','كل شاشة تعمل بالعربية والإنجليزية، مع دعم الكتابة من اليمين لليسار. بدّل في أي وقت.')}</p></div>
+          <div class="lp-fact"><span class="k">${L('Your data','بياناتك')}</span><h3>${CLOUD.configured ? L('Only you see your work','عملك لا يراه غيرك') : L('It stays on your device','تبقى على جهازك')}</h3><p>${CLOUD.configured ? L('Your account is private. You can delete it and everything in it from Settings.','حسابك خاص، ويمكنك حذفه وكل ما فيه من الإعدادات.') : L('In this demo, inventions are saved in your browser only — nothing is uploaded.','في هذه النسخة التجريبية تُحفظ الاختراعات في متصفحك فقط — لا يُرفع شيء.')}</p></div>
+          <div class="lp-fact"><span class="k">${L('Demo labels','وسوم تجريبية')}</span><h3>${L('No pretend results','لا نتائج مزيّفة')}</h3><p>${L('Patent matches and prices are sample data for now, and every one is marked as a demo.','نتائج البراءات والأسعار بيانات تجريبية حالياً، وكل منها موسوم بأنه تجريبي.')}</p></div>
+        </div>
       </section>
 
-      <section class="section">
-        <div class="card cta-band beam">
+      <section class="lp-final night" aria-labelledby="final-h">
+        <div class="lp-final-media" aria-hidden="true"><img class="lp-final-img" src="assets/hero/wafer-1280.webp" srcset="assets/hero/wafer-1280.webp 1280w, assets/hero/wafer-2400.webp 2400w" sizes="(max-width:1200px) 100vw, 1200px" alt="" width="1280" height="724" loading="lazy" decoding="async"></div>
+        <div>
           <span class="eyebrow">${L('Free · No setup','مجاني · بدون إعداد')}</span>
-          <h2>${L('Your next invention starts here.','اختراعك القادم يبدأ من هنا.')}</h2>
-          <p class="muted" style="max-width:520px;">${esc(t('landing.sub'))}</p>
-          <div class="row" style="justify-content:center;margin-top:6px;">
+          <h2 id="final-h" data-split>${splitWords(L('Your next invention starts here.','اختراعك القادم يبدأ من هنا.'))}</h2>
+          <p>${esc(t('landing.sub'))}</p>
+          <div class="row">
             <a class="btn btn-primary btn-lg" href="#/auth" data-action="navlink">${esc(t('landing.cta'))}${icon('arrow','arrow')}</a>
             <button class="btn btn-outline btn-lg" data-action="guestLogin">${esc(t('auth.guest'))}</button>
           </div>
@@ -3165,9 +3304,163 @@ function createEngine(THREE, kind, compact){
   return en;
 }
 
+
+/* =====================================================================
+   Landing motion — GSAP + ScrollTrigger + Lenis, created per landing
+   render and fully destroyed when the route changes.
+   ===================================================================== */
+const LP_LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js',
+                 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js',
+                 'https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js'];
+const LP_CREST = {x:.883, y:.30, iw:2688, ih:1520};   // gold spark position in the source image
+let __lpLibs = null, LP = null;
+function loadScriptOnce(src){
+  return new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous';
+    s.onload = res; s.onerror = () => rej(new Error('load '+src)); document.head.appendChild(s);
+  });
+}
+function loadLandingLibs(){
+  if(window.gsap && window.ScrollTrigger) return Promise.resolve();
+  if(__lpLibs) return __lpLibs;
+  __lpLibs = loadScriptOnce(LP_LIBS[0]).then(()=>loadScriptOnce(LP_LIBS[1]))
+    .then(()=>loadScriptOnce(LP_LIBS[2]).catch(()=>null))   // Lenis is optional: native scroll still works
+    .catch(e => { __lpLibs = null; throw e; });
+  return __lpLibs;
+}
+function destroyLanding(){ if(LP){ try{ LP.destroy(); }catch(e){} LP = null; } }
+function initLanding(intro){
+  destroyLanding();   // renders can queue twice per navigation; keep exactly one instance
+  const root = document.querySelector('[data-lp]'); if(!root) return;
+  const lit = root.querySelector('.lp-lit');
+  if(REDUCED_MOTION){ root.classList.remove('lp-wait'); return; }   // final state: fully lit plate, native scroll
+  let dead = false;
+  LP = { destroy(){ dead = true; } };
+  const safety = setTimeout(() => root.classList.remove('lp-wait'), 2500);
+  loadLandingLibs().then(() => {
+    if(dead || !document.body.contains(root)) return;
+    clearTimeout(safety);
+    LP = buildLanding(root, intro);
+  }).catch(() => { clearTimeout(safety); root.classList.remove('lp-wait'); });
+}
+function crestPoint(img){
+  // where the crest lands inside the <img> box (object-fit:cover + object-position), unmirrored
+  const w = img.clientWidth, h = img.clientHeight;
+  const pos = getComputedStyle(img).objectPosition.split(' ').map(v => parseFloat(v)/100);
+  const sc = Math.max(w/LP_CREST.iw, h/LP_CREST.ih), rw = LP_CREST.iw*sc, rh = LP_CREST.ih*sc;
+  return { x:(w-rw)*(pos[0]||.5) + LP_CREST.x*rw, y:(h-rh)*(pos[1]||.5) + LP_CREST.y*rh };
+}
+function buildLanding(root, intro){
+  const gsap = window.gsap, ST = window.ScrollTrigger; gsap.registerPlugin(ST);
+  const hero = root.querySelector('[data-hero]'), lit = hero.querySelector('.lp-lit');
+  const media = hero.querySelector('.lp-hero-media'), plate = hero.querySelector('.lp-hero-plate');
+  const rtl = document.documentElement.getAttribute('dir') === 'rtl';
+  const off = [];
+  const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); off.push(() => el.removeEventListener(ev, fn, o)); };
+
+  // smooth scroll (Lenis) driven by GSAP's ticker so ScrollTrigger stays in sync
+  let lenis = null, lenisRaf = null;
+  if(window.Lenis){
+    lenis = new window.Lenis({lerp:.1, smoothWheel:true});
+    lenis.on('scroll', ST.update);
+    lenisRaf = t => lenis.raf(t*1000);
+    gsap.ticker.add(lenisRaf); gsap.ticker.lagSmoothing(0);
+  }
+
+  // the light: a proxy painted into the lit plate's mask while the hero is on screen
+  const Lt = {x:0, y:0, r:0};
+  const rest = () => Math.max(220, lit.clientWidth*.24);
+  const paint = () => { lit.style.setProperty('--mx', Lt.x.toFixed(1)+'px'); lit.style.setProperty('--my', Lt.y.toFixed(1)+'px'); lit.style.setProperty('--r', Lt.r.toFixed(1)+'px'); };
+  let painting = false;
+  const setPainting = v => { if(v === painting) return; painting = v; v ? gsap.ticker.add(paint) : gsap.ticker.remove(paint); };
+
+  const ctx = gsap.context(() => {
+    const c = crestPoint(lit);
+    if(intro){
+      Object.assign(Lt, {x:c.x - lit.clientWidth*.3, y:c.y + lit.clientHeight*.45, r:0}); paint();
+      gsap.timeline({defaults:{ease:'expo.out'}})
+        .from(media, {opacity:0, scale:1.06, duration:1.8}, 0)
+        .to(Lt, {x:c.x, y:c.y, r:rest(), duration:2.1, ease:'power3.inOut'}, .15)
+        .from(hero.querySelector('.lp-coord'), {opacity:0, y:8, duration:.6}, .1)
+        .from(hero.querySelectorAll('.lp-h1 .wi'), {yPercent:110, duration:1, stagger:.05}, .15)
+        .from(hero.querySelectorAll('.lp-hero-copy > .lp-reveal:not(.lp-coord)'), {opacity:0, y:14, duration:.8, stagger:.08}, .45)
+        .from(hero.querySelectorAll('.lp-index li'), {opacity:0, y:10, duration:.6, stagger:.06}, .75);
+    } else { Object.assign(Lt, {x:c.x, y:c.y, r:rest()}); paint(); }
+    root.classList.remove('lp-wait');
+
+    // pointer = the light; touch = slow drift along the dune, tap moves it
+    const qx = gsap.quickTo(Lt, 'x', {duration:.8, ease:'power3'}), qy = gsap.quickTo(Lt, 'y', {duration:.8, ease:'power3'}), qr = gsap.quickTo(Lt, 'r', {duration:1, ease:'power3'});
+    const toLocal = e => { const b = lit.getBoundingClientRect(); let x = e.clientX - b.left; if(rtl) x = b.width - x; return {x, y:e.clientY - b.top}; };
+    const home = () => { const p = crestPoint(lit); qx(p.x); qy(p.y); qr(rest()); };
+    const fine = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+    let drift = null;
+    if(fine){
+      on(hero, 'pointermove', e => { const p = toLocal(e); qx(p.x); qy(p.y); qr(Math.max(260, lit.clientWidth*.19)); }, {passive:true});
+      on(hero, 'pointerleave', home); on(window, 'blur', home);
+    } else {
+      const w = lit.clientWidth, h = lit.clientHeight, p = crestPoint(lit);
+      drift = gsap.timeline({repeat:-1, yoyo:true, delay:intro ? 2.3 : 0, defaults:{ease:'sine.inOut', duration:5}})
+        .to(Lt, {x:p.x - w*.28, y:p.y + h*.3, r:rest()*1.15})
+        .to(Lt, {x:p.x - w*.05, y:p.y + h*.12, r:rest()*.9});
+      on(hero, 'pointerdown', e => { const q = toLocal(e); drift.pause(); gsap.to(Lt, {x:q.x, y:q.y, duration:.9, ease:'power3', onComplete:() => gsap.delayedCall(2.5, () => drift && drift.play())}); }, {passive:true});
+    }
+
+    // render the light only while the hero is visible
+    ST.create({trigger:hero, start:'top bottom', end:'bottom top', onToggle: self => { setPainting(self.isActive); if(drift) self.isActive ? drift.resume() : drift.pause(); }});
+    setPainting(true);
+    on(window, 'resize', () => { if(!fine) return; home(); }, {passive:true});
+
+    // hero parallax out
+    gsap.to(plate, {yPercent:8, scale:1.05, ease:'none', scrollTrigger:{trigger:hero, start:'top top', end:'bottom top', scrub:true}});
+    gsap.to(hero.querySelector('.lp-hero-copy'), {y:-70, opacity:0, ease:'none', scrollTrigger:{trigger:hero, start:'30% top', end:'85% top', scrub:true}});
+
+    // statement: words brighten as you read
+    root.querySelectorAll('[data-scrub-words]').forEach(el => {
+      gsap.fromTo(el.querySelectorAll('.sw'), {opacity:.16}, {opacity:1, ease:'none', stagger:.1,
+        scrollTrigger:{trigger:el, start:'top 82%', end:'bottom 48%', scrub:true}});
+    });
+    // one-shot reveals: play on enter, or immediately if a re-render lands us already past the start
+    const reveals = [];
+    const revealOnce = (trigger, start, anim) => { anim.pause(0); reveals.push({anim, st:ST.create({trigger, start, once:true, onEnter:() => anim.play()})}); };
+    // headings: word-by-word rise
+    root.querySelectorAll('[data-split]').forEach(h => {
+      revealOnce(h, 'top 86%', gsap.from(h.querySelectorAll('.wi'), {yPercent:110, duration:1, stagger:.045, ease:'expo.out'}));
+    });
+    // stage rows: rule draws, then copy and tools follow
+    root.querySelectorAll('.lp-row').forEach(row => {
+      revealOnce(row, 'top 82%', gsap.timeline({defaults:{ease:'expo.out'}})
+        .from(row.querySelector('.lp-rule'), {scaleX:0, duration:1.2})
+        .from(row.querySelectorAll('.lp-num, h3, .lp-row > div > p'), {opacity:0, y:22, duration:.9, stagger:.07}, .1)
+        .from(row.querySelectorAll('.lp-tools li'), {opacity:0, y:14, duration:.7, stagger:.05}, .25));
+    });
+    revealOnce(root.querySelector('.lp-facts'), 'top 85%', gsap.from(root.querySelectorAll('.lp-fact'), {opacity:0, y:24, duration:.9, stagger:.1, ease:'expo.out'}));
+    ST.addEventListener('refresh', catchUp);
+    function catchUp(){ const y = ST.maxScroll ? (lenis ? lenis.scroll : window.scrollY) : window.scrollY; reveals.forEach(r => { if(r.anim.paused() && y >= r.st.start) r.anim.play(); }); }
+    off.push(() => ST.removeEventListener('refresh', catchUp));
+    requestAnimationFrame(catchUp);
+    const fin = root.querySelector('.lp-final');
+    gsap.fromTo(fin.querySelector('.lp-final-media'), {scale:1.1}, {scale:1, ease:'none', scrollTrigger:{trigger:fin, start:'top bottom', end:'bottom bottom', scrub:true}});
+  }, root);
+
+  // re-measure after the plate and fonts settle
+  const refresh = () => ST.refresh();
+  hero.querySelectorAll('img').forEach(img => { if(!img.complete) on(img, 'load', refresh, {once:true}); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if(LP && LP.ctx === ctx) refresh(); });
+
+  return {
+    ctx, lenis,
+    scrollTo(el){ lenis ? lenis.scrollTo(el, {offset:-72, duration:1.4}) : el.scrollIntoView({behavior:'smooth', block:'start'}); },
+    destroy(){
+      setPainting(false); off.forEach(f => f()); ctx.revert();
+      if(lenis){ gsap.ticker.remove(lenisRaf); lenis.destroy(); gsap.ticker.lagSmoothing(500, 33); }
+    }
+  };
+}
+
 /* ---------- Render dispatcher ---------- */
 let LAST_ROUTE = null, LAST_PAGE = null, PAGE_ENTER = true, TAB_ENTER = false, STATIC_RENDER = false;
 function render(){
+  destroyLanding();
   applyLang(); applyTheme();
   const app = document.getElementById('app');
   const hash = ROUTE.replace('#/','');
@@ -3197,7 +3490,8 @@ function render(){
   document.body.style.overflow = SIDEBAR_OPEN ? 'hidden' : '';
   const titles = {dashboard:t('nav.dashboard'), new:t('nav.newInvention'), projects:t('nav.projects'), labs:t('nav.labs'), 'ip-center':t('nav.ipCenter'), settings:t('nav.settings'), auth:t('auth.signIn')};
   document.title = (titles[base] ? titles[base] + ' · ' : '') + 'INVENT UAE | مختبر الاختراع الإماراتي';
-  requestAnimationFrame(()=>{ animateRings(); runChatTypewriter(); scrollChatToBottom(); mountThree();
+  const lpIntro = PAGE_ENTER;
+  requestAnimationFrame(()=>{ animateRings(); runChatTypewriter(); scrollChatToBottom(); mountThree(); initLanding(lpIntro);
     const at = document.querySelector('.tabs .tab.active'); if(at && at.parentElement.scrollWidth > at.parentElement.clientWidth) at.scrollIntoView({block:'nearest', inline:'center'}); });
 }
 function syncSidebar(){
@@ -3520,7 +3814,7 @@ document.addEventListener('click', (e) => {
     }
     case 'toggleSidebar': SIDEBAR_OPEN = !SIDEBAR_OPEN; syncSidebar(); break;
     case 'closeSidebar': SIDEBAR_OPEN = false; syncSidebar(); break;
-    case 'scrollTo': { const tg = document.getElementById(el.getAttribute('data-target')); if(tg) tg.scrollIntoView({behavior: REDUCED_MOTION?'auto':'smooth', block:'start'}); break; }
+    case 'scrollTo': { e.preventDefault(); const tg = document.getElementById(el.getAttribute('data-target')); if(tg){ if(LP && LP.scrollTo) LP.scrollTo(tg); else tg.scrollIntoView({behavior: REDUCED_MOTION?'auto':'smooth', block:'start'}); } break; }
     case 'protoView': PROTO_VIEW = el.getAttribute('data-view'); render(); break;
     case 'setLang': setLang(el.getAttribute('data-lang')); break;
     case 'toggleTheme': toggleTheme(); render(); break;
