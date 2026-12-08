@@ -494,6 +494,15 @@ html[data-theme="light"] .tabs{background:rgba(255,255,255,.78);}
 
 .patent-expand{max-height:0;overflow:hidden;transition:max-height .45s var(--ease);}
 .patent-card.expanded .patent-expand{max-height:260px;}
+.flow-col{display:flex;flex-direction:column;gap:0;}
+.flow-block{position:relative;border:1px solid var(--hairline);background:var(--surface-2);border-radius:12px;padding:12px 14px;margin-bottom:14px;}
+.flow-block:not(:last-child)::after{content:"";position:absolute;inset-inline-start:26px;bottom:-15px;width:2px;height:14px;background:var(--hairline);}
+.flow-num{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:var(--accent-soft);border:1px solid var(--accent-line);flex-shrink:0;}
+.flow-name{font-size:14px;font-weight:600;min-width:0;overflow-wrap:anywhere;}
+.flow-out{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;}
+.flow-to{unicode-bidi:plaintext;display:inline-flex;align-items:center;gap:4px;color:var(--text-muted);}
+.flow-to svg{width:13px;height:13px;}
+.flow-chip{unicode-bidi:plaintext;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);background:color-mix(in srgb,var(--c) 12%,transparent);white-space:nowrap;}
 .disc-card.expanded .patent-expand{max-height:2400px;}
 .disc-card svg.arrow,.card a svg.arrow{width:14px;height:14px;}
 .disc-q{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--hairline);background:var(--surface);color:var(--text);font:inherit;font-size:13px;}
@@ -846,7 +855,7 @@ en: {
     h1:"Turn your idea into a real invention", h2:"A bilingual AI-assisted workspace for young Emirati innovators — from problem to prototype to protection.",
     cta:"Start inventing", ctaSecondary:"See how it works",
     f1t:"AI Invention Assistant",f1d:"Clarify your idea and get structured requirements in minutes.",
-    f2t:"Patent Similarity Scanner",f2d:"Explore related prior art with clearly labeled demo results.",
+    f2t:"Patent Similarity Scanner",f2d:"Search real research and UAE sources for work similar to your idea.",
     f3t:"Prototype & Cost Tools",f3d:"Sketch a concept, pick components, and calculate a transparent budget.",
     f4t:"Labs & IP Guidance",f4d:"Find a UAE lab and learn how to protect your invention responsibly.",
     sub:"Built for students, graduates, independent inventors and innovation centers across the Emirates.",
@@ -935,7 +944,7 @@ ar: {
     h1:"حوّل فكرتك إلى اختراع حقيقي", h2:"مساحة عمل ثنائية اللغة مدعومة بالذكاء الاصطناعي للمخترعين الشباب في الإمارات — من المشكلة إلى النموذج الأولي إلى الحماية.",
     cta:"ابدأ اختراعك", ctaSecondary:"شاهد كيف يعمل",
     f1t:"مساعد الاختراع بالذكاء الاصطناعي",f1d:"وضّح فكرتك واحصل على متطلبات منظمة خلال دقائق.",
-    f2t:"ماسح التشابه مع البراءات",f2d:"استكشف أعمالاً سابقة محتملة ضمن نتائج تجريبية موسومة بوضوح.",
+    f2t:"ماسح التشابه مع البراءات",f2d:"ابحث في أبحاث ومصادر إماراتية حقيقية عن أعمال مشابهة لفكرتك.",
     f3t:"أدوات التصور والتكلفة",f3d:"ارسم تصوراً، واختر المكونات، واحسب ميزانية شفافة.",
     f4t:"المختبرات وإرشادات الملكية الفكرية",f4d:"ابحث عن مختبر إماراتي وتعلّم كيفية حماية اختراعك بمسؤولية.",
     sub:"مصمم لطلبة الجامعات والمدارس، الخريجين، المخترعين المستقلين، ومراكز الابتكار في الإمارات.",
@@ -1845,7 +1854,7 @@ function viewLanding(){
   const stages = [
     ['01', L('Describe','صِف'), L('Explain the problem in your own words — Arabic or English. The assistant shapes it into clear requirements.','اشرح المشكلة بكلماتك — بالعربية أو الإنجليزية. يحوّلها المساعد إلى متطلبات واضحة.'),
       [['spark', t('assistant.title'), t('landing.f1d')]]],
-    ['02', L('Scan','افحص'), L('See what already exists before you build anything. Results are sample data until real sources are connected — and they say so.','اطّلع على ما هو موجود قبل أن تبني. النتائج بيانات تجريبية حتى ربط مصادر حقيقية — وهي موسومة بذلك.'),
+    ['02', L('Scan','افحص'), L('See what already exists before you build anything. Signed-in inventors search real research papers and UAE sources, and every result links to where it came from.','اطّلع على ما هو موجود قبل أن تبني. عند تسجيل الدخول تبحث في أوراق بحثية ومصادر إماراتية حقيقية، وكل نتيجة مرتبطة بمصدرها الأصلي.'),
       [['search', t('patent.title'), t('landing.f2d')]]],
     ['03', L('Build','ابنِ'), L('Design the blocks, pick real parts, cost the first prototype, and find a lab in the Emirates to make it.','صمّم الكتل، اختر القطع، احسب تكلفة النموذج الأول، وابحث عن مختبر في الإمارات لتصنيعه.'),
       [['cpu', t('prototype.title'), t('prototype.sub')], ['box', t('components.title'), t('components.sub')], ['dollar', t('cost.title'), t('cost.sub')], ['lab', t('labs.title'), t('labs.sub')]]],
@@ -1922,7 +1931,7 @@ function viewLanding(){
         <div class="lp-facts">
           <div class="lp-fact"><span class="k">AR · EN</span><h3>${L('Both languages, fully','اللغتان بالكامل')}</h3><p>${L('Every screen works in Arabic and English, right-to-left included. Switch at any time.','كل شاشة تعمل بالعربية والإنجليزية، مع دعم الكتابة من اليمين لليسار. بدّل في أي وقت.')}</p></div>
           <div class="lp-fact"><span class="k">${L('Your data','بياناتك')}</span><h3>${CLOUD.configured ? L('Only you see your work','عملك لا يراه غيرك') : L('It stays on your device','تبقى على جهازك')}</h3><p>${CLOUD.configured ? L('Your account is private. You can delete it and everything in it from Settings.','حسابك خاص، ويمكنك حذفه وكل ما فيه من الإعدادات.') : L('In this demo, inventions are saved in your browser only — nothing is uploaded.','في هذه النسخة التجريبية تُحفظ الاختراعات في متصفحك فقط — لا يُرفع شيء.')}</p></div>
-          <div class="lp-fact"><span class="k">${L('Demo labels','وسوم تجريبية')}</span><h3>${L('No pretend results','لا نتائج مزيّفة')}</h3><p>${L('Patent matches and prices are sample data for now, and every one is marked as a demo.','نتائج البراءات والأسعار بيانات تجريبية حالياً، وكل منها موسوم بأنه تجريبي.')}</p></div>
+          <div class="lp-fact"><span class="k">${L('Demo labels','وسوم تجريبية')}</span><h3>${L('No pretend results','لا نتائج مزيّفة')}</h3><p>${L('Search results link to real sources. Anything still using sample data, like component prices, is marked as a demo.','نتائج البحث مرتبطة بمصادر حقيقية، وأي شيء ما زال يستخدم بيانات تجريبية، مثل أسعار المكونات، موسوم بأنه تجريبي.')}</p></div>
         </div>
       </section>
 
@@ -2724,7 +2733,104 @@ function blockDiagramSVG(blocks){
   });
   return `<svg class="svg-diagram" viewBox="0 0 ${w} ${h}" style="max-width:100%">${arrows}${shapes}</svg>`;
 }
-let PROTO_VIEW = '3d';
+let PROTO_VIEW = 'flow';
+/* ---- System view: flow of power / signals between functional blocks (+ optional AI analysis) ---- */
+const LINK_META = {
+  power:['#BA7517','Power','كهرباء','⚡'], signal:['#0F6E56','Control signal','إشارة تحكم','⎍'], data:['#185FA5','Data','بيانات','⇄'],
+  mechanical:['#5F5E5A','Motion','حركة','⚙'], fluid:['#378ADD','Air / water','هواء / ماء','≋'], heat:['#D85A30','Heat','حرارة','♨'],
+  light:['#BA7517','Light','ضوء','☀'], other:['#888780','Connection','اتصال','→']
+};
+function guessKind(n){
+  n = String(n).toLowerCase();
+  if(/solar|panel|battery|power|charg|adapter|supply|cell|بطار|شمس|طاقة|شاحن|شحن|خلي/.test(n)) return 'power';
+  if(/sensor|button|switch|control|arduino|esp32|timer|حساس|مستشعر|زر|أزرار|مفتاح|متحكم|تحكم|مؤقت/.test(n)) return 'signal';
+  if(/app|bluetooth|wifi|wi-fi|display|screen|phone|تطبيق|شاشة|بلوتوث|جوال/.test(n)) return 'data';
+  return 'other';
+}
+function systemModel(p){
+  const blocks = p.blocks || [];
+  const key = blocks.join('|');
+  const an = p.systemAnalysis && p.systemAnalysis.key === key ? p.systemAnalysis : null;
+  const stale = !!(p.systemAnalysis && !an);
+  let links;
+  if(an) links = an.links.filter(l => blocks.includes(l.from) && blocks.includes(l.to));
+  else links = blocks.slice(0,-1).map((b,i) => ({from:b, to:blocks[i+1], type:guessKind(b), label:''}));
+  const info = {}; if(an) an.blocks.forEach(b => { info[b.name] = b; });
+  return {blocks, links, info, an, stale};
+}
+function systemFlowHTML(m){
+  const used = [...new Set(m.links.map(l => l.type))];
+  const legend = used.length ? `<div class="row" style="gap:6px;margin-bottom:14px;">${used.map(t => { const x = LINK_META[t]||LINK_META.other; return `<span class="flow-chip" style="--c:${x[0]}">${x[3]} ${esc(L(x[1],x[2]))}</span>`; }).join('')}</div>` : '';
+  const rows = m.blocks.map((b, i) => {
+    const inf = m.info[b];
+    const out = m.links.filter(l => l.from === b);
+    const outs = out.map(l => { const x = LINK_META[l.type]||LINK_META.other;
+      return `<div class="flow-out"><span class="flow-chip" style="--c:${x[0]}">${x[3]} ${esc(l.label || L(x[1],x[2]))}</span><span class="flow-to">${icon('arrow','arrow mirror')}${esc(l.to)}</span></div>`; }).join('');
+    return `<div class="flow-block">
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:10px;">
+        <div class="row" style="flex-wrap:nowrap;gap:10px;min-width:0;"><span class="flow-num">${i+1}</span><b class="flow-name" dir="auto">${esc(b)}</b></div>
+        ${inf && inf.power_w != null ? `<span class="badge">~${inf.power_w} W</span>` : ''}
+      </div>
+      ${inf && inf.role ? `<div class="kbd-note" style="margin-top:6px;" dir="auto">${esc(inf.role)}</div>` : ''}
+      ${outs ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">${outs}</div>` : ''}
+    </div>`;
+  }).join('');
+  return legend + `<div class="flow-col">${rows}</div>`;
+}
+function systemViewCard(p){
+  const m = systemModel(p), busy = SYS_BUSY === p.id;
+  const head = `<div class="card-head">
+      <div class="card-title">${icon('layers')}${L('System view','عرض النظام')}
+        ${m.an ? `<span class="badge info">${L('AI analysis','تحليل ذكي')}</span>` : `<span class="badge demo">${L('Auto estimate','تقدير تلقائي')}</span>`}</div>
+      ${m.blocks.length ? `<div class="pill" role="group" aria-label="${L('View mode','نمط العرض')}">
+        <button data-action="protoView" data-view="flow" class="${PROTO_VIEW!=='3d'?'active':''}" aria-pressed="${PROTO_VIEW!=='3d'}">${L('Flow','التدفق')}</button>
+        <button data-action="protoView" data-view="3d" class="${PROTO_VIEW==='3d'?'active':''}" aria-pressed="${PROTO_VIEW==='3d'}">3D</button></div>` : ''}
+    </div>`;
+  if(!m.blocks.length) return `<div class="card" style="margin-bottom:16px;">${head}<div class="empty">${icon('cpu')}<div>${esc(t('prototype.empty'))}</div></div></div>`;
+  const blocks = m.blocks;
+  const view = PROTO_VIEW === '3d' ? `<div class="stage3d" data-three="blocks" data-blocks="${esc(JSON.stringify(blocks))}" style="aspect-ratio:auto;height:360px;border-radius:12px;box-shadow:none;">
+          <div class="fallback">${blockDiagramSVG(blocks)}</div>
+          <div class="hud tl"><span class="live"></span><b>${blocks.length} ${L('blocks','كتل')}</b></div>
+          <div class="hud br">${L('drag to rotate','اسحب للتدوير')}</div></div>` : systemFlowHTML(m);
+  const canAI = isCloudUser() && blocks.length >= 2;
+  const aiBtn = canAI && !busy ? `<button class="btn ${m.an?'btn-ghost':'btn-primary'} btn-sm" data-action="sysAnalyze" data-id="${p.id}">${icon('spark')}${m.an ? L('Analyse again','أعد التحليل') : L('Analyse with AI','حلّل بالذكاء الاصطناعي')}</button>` : '';
+  let aiPart = '';
+  if(busy) aiPart = `<div class="ai-think" style="box-shadow:none;border:0;background:none;margin:8px auto;" role="status"><div class="ring"></div><div class="msg">${L('Analysing how the parts connect…','جارٍ تحليل كيف تتصل الأجزاء…')}</div></div>`;
+  else if(m.an) aiPart = `
+    ${m.an.summary ? `<div style="font-size:13px;line-height:1.8;margin-bottom:10px;" dir="auto">${esc(m.an.summary)}</div>` : ''}
+    ${m.an.total_power_w != null ? `<div class="kbd-note" style="margin-bottom:10px;">${icon('activity')} ${L('Rough total power while running','إجمالي الطاقة التقريبي أثناء التشغيل')}: <b>~${m.an.total_power_w} W</b></div>` : ''}
+    ${m.an.warnings.length ? `<div class="banner warn" style="margin-bottom:10px;">${icon('warn')}<div><b>${L('Check these','انتبه لهذه النقاط')}</b><ul style="margin:6px 0 0;padding-inline-start:18px;line-height:1.8;">${m.an.warnings.map(w=>`<li dir="auto">${esc(w)}</li>`).join('')}</ul></div></div>` : ''}
+    ${m.an.missing_parts.length ? `<div style="margin-bottom:6px;"><div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">${L('Probably missing parts','أجزاء ناقصة غالباً')}</div>
+      <div class="row" style="gap:6px;">${m.an.missing_parts.map(x=>`<button class="chip" data-action="sysAddPart" data-id="${p.id}" data-part="${esc(x)}">${icon('plus')}${esc(x)}</button>`).join('')}</div></div>` : ''}
+    <div class="kbd-note" style="margin-top:8px;">${esc(L('AI estimates — check values and safety with your mentor before building.','تقديرات من الذكاء الاصطناعي — راجع القيم والسلامة مع مرشدك قبل البناء.'))}</div>`;
+  else aiPart = `<div class="kbd-note">${esc(isCloudUser()
+      ? (blocks.length < 2 ? L('Add at least two blocks to analyse the system.','أضف كتلتين على الأقل لتحليل النظام.')
+        : L('Connections above are an automatic guess. Let AI work out what flows between the parts, estimate power use and spot missing parts. Your idea title, description and blocks are sent to Anthropic’s Claude.','الاتصالات أعلاه تخمين تلقائي. دع الذكاء الاصطناعي يحدد ما ينتقل بين الأجزاء ويقدّر استهلاك الطاقة ويكتشف الأجزاء الناقصة. يُرسل عنوان فكرتك ووصفها وكتلها إلى Claude من Anthropic.'))
+      : L('Sign in to let AI analyse how your parts connect.','سجّل الدخول ليحلل الذكاء الاصطناعي كيف تتصل أجزاؤك.'))}</div>`;
+  return `<div class="card" style="margin-bottom:16px;">${head}
+    ${m.stale ? `<div class="banner warn" style="margin-bottom:12px;">${icon('info')}<div>${esc(L('Your blocks changed since the last AI analysis — analyse again to update.','تغيرت الكتل منذ آخر تحليل — أعد التحليل للتحديث.'))}</div></div>` : ''}
+    ${p.sysError ? `<div class="banner warn" style="margin-bottom:12px;" role="alert">${icon('warn')}<div>${esc(aiDrawErr(p.sysError))}</div></div>` : ''}
+    ${view}
+    <div class="hr" style="margin:16px 0;"></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;"><div class="card-title" style="font-size:13.5px;">${icon('spark')}${L('AI system check','الفحص الذكي للنظام')}</div>${aiBtn}</div>
+    ${aiPart}
+  </div>`;
+}
+let SYS_BUSY = null;
+async function sysAnalyze(p){
+  if(SYS_BUSY) return;
+  SYS_BUSY = p.id; p.sysError = null; render();
+  const blocks = (p.blocks||[]).slice();
+  try{
+    const {data, error} = await CLOUD.client.functions.invoke('designer', {body:{action:'analyze', lang:LANG, project:{title:p.title, problem:p.problem, goal:p.goal, blocks}}});
+    if(error){ let code='ai_unavailable'; try{ const j = await error.context.json(); if(j && j.error) code = j.error; }catch(e){} throw new Error(code); }
+    if(!data || !data.analysis) throw new Error('ai_unavailable');
+    p.systemAnalysis = {...data.analysis, key:blocks.join('|'), at:Date.now()};
+    addPassportEntry(p, 'AI system check', 'الفحص الذكي للنظام', `${data.analysis.links.length} connections`, `${data.analysis.links.length} اتصالات`);
+  }catch(e){ p.sysError = e.message || 'ai_unavailable'; }
+  SYS_BUSY = null; p.updatedAt = Date.now(); saveDB(); render();
+}
+
 function tabPrototype(p){
   const blocks = p.blocks || [];
   return `${disclaimerBanner('prototype')}
@@ -2744,20 +2850,7 @@ function tabPrototype(p){
     </div>
   </div>
   ${aiDrawCard(p)}
-  <div class="card" style="margin-bottom:16px;">
-    <div class="card-head">
-      <div class="card-title">${icon('layers')}${L('System view','عرض النظام')}<span class="badge demo">${esc(t('common.demo'))}</span></div>
-      ${blocks.length ? `<div class="pill" role="group" aria-label="${L('View mode','نمط العرض')}">
-        <button data-action="protoView" data-view="2d" class="${PROTO_VIEW==='2d'?'active':''}" aria-pressed="${PROTO_VIEW==='2d'}">2D</button>
-        <button data-action="protoView" data-view="3d" class="${PROTO_VIEW==='3d'?'active':''}" aria-pressed="${PROTO_VIEW==='3d'}">3D</button></div>` : ''}
-    </div>
-    ${!blocks.length ? `<div class="empty">${icon('cpu')}<div>${esc(t('prototype.empty'))}</div></div>`
-      : PROTO_VIEW==='3d' ? `<div class="stage3d" data-three="blocks" data-blocks="${esc(JSON.stringify(blocks))}" style="aspect-ratio:auto;height:360px;border-radius:12px;box-shadow:none;">
-          <div class="fallback">${blockDiagramSVG(blocks)}</div>
-          <div class="hud tl"><span class="live"></span><b>${blocks.length} ${L('blocks','كتل')}</b></div>
-          <div class="hud br">${L('drag to rotate','اسحب للتدوير')}</div></div>`
-      : `<div class="scroll-x">${blockDiagramSVG(blocks)}</div>`}
-  </div>
+  ${systemViewCard(p)}
   <div class="card">
     <label>${esc(t('prototype.notesLbl'))}</label>
     <textarea data-field="prototypeNotes" data-action="updateField" data-id="${p.id}" placeholder="${esc(t('prototype.notesPh'))}">${esc(p.prototypeNotes)}</textarea>
@@ -3313,10 +3406,16 @@ const LP_LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js
                  'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js',
                  'https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js'];
 const LP_CREST = {x:.883, y:.30, iw:2688, ih:1520};   // gold spark position in the source image
+const LP_SRI = {   // official hashes published by cdnjs / jsDelivr for these exact versions
+  'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js': 'sha512-7eHRwcbYkK4d9g/6tD/mhkf++eoTHwpNM9woBxtPUBWm67zeAfFC+HrdoE2GanKeocly/VxeLvIqwvCdk7qScg==',
+  'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js': 'sha512-onMTRKJBKz8M1TnqqDuGBlowlH0ohFzMXYRNebz+yOcc5TQr/zAKsthzhuv0hiyUKEiQEQXEynnXCvNTOk50dg==',
+  'https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js': 'sha256-spWPFC+DLw1eVHze935vrfzha+pgmC/Iu/UDlaJDnfg='
+};
 let __lpLibs = null, LP = null;
 function loadScriptOnce(src){
   return new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous';
+    if(LP_SRI[src]) s.integrity = LP_SRI[src];   // refuse the file if the CDN copy was ever altered
     s.onload = res; s.onerror = () => rej(new Error('load '+src)); document.head.appendChild(s);
   });
 }
@@ -3946,6 +4045,8 @@ document.addEventListener('click', (e) => {
 
     /* Patent card expand */
     case 'togglePatentCard': if(e.target.closest('a')) break; el.classList.toggle('expanded'); break;
+    case 'sysAnalyze': if(proj && isCloudUser()){ DB.settings.externalConsent = true; sysAnalyze(proj); } break;
+    case 'sysAddPart': if(proj){ const part = el.getAttribute('data-part'); proj.blocks = proj.blocks || []; if(part && !proj.blocks.includes(part)){ proj.blocks.push(part); proj.updatedAt = Date.now(); saveDB(); render(); toast(L('Block added','تمت إضافة الكتلة')); } } break;
     case 'aiDraw': if(proj && isCloudUser()){ DB.settings.externalConsent = true; aiDraw(proj); } break;
     case 'discConsent': DB.settings.externalConsent = !DB.settings.externalConsent; saveDB(); render(); break;
     case 'discPlan': if(proj && DB.settings.externalConsent) discPlan(proj); break;
